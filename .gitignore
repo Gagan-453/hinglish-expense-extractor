@@ -10,3 +10,4 @@ data/collection/contributors_private*
 data/private/
 .DS_Store
 data/external/
+results/runs/
