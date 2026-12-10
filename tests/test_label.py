@@ -95,3 +95,13 @@ def test_check_detects_resolver_regression(tmp_path):
     rec["resolved"][0]["date"] = "2026-12-08"     # pretend the human confirmed a different date
     out.write_text(json.dumps(rec) + "\n")
     assert "REGRESSION" in L.check(out)[0]
+
+
+def test_range_can_be_marked_correctly_unresolvable(tmp_path):
+    raw, out = tmp_path / "raw.jsonl", tmp_path / "labeled.jsonl"
+    L.write_jsonl(raw, [{"id": "r1", "text": "200-250 ka auto", "ref_date": "2026-12-10"}])
+    lab, _ = scripted(["y", "200-250", "auto", "transport", "", "", "", "x", "range"])
+    L.run_labeling("human", "a1", labeler=lab, paths=(raw, out))
+    rec = L.read_jsonl(out)[0]
+    assert rec["expected_unresolved"] is True and rec["resolver_wrong"] is False
+    assert rec["guidelines"] == "v0.2"

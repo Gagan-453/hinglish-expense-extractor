@@ -32,7 +32,7 @@ from .resolve import resolve
 from .schema import Category, ExtractedItem, Extraction, Split
 
 ROOT = Path(__file__).resolve().parents[2]
-GUIDELINES_VERSION = "v0.1"
+GUIDELINES_VERSION = "v0.2"
 SOURCES = {
     "human": (ROOT / "data/human/raw/messages.jsonl", ROOT / "data/human/labeled.jsonl"),
     "wild": (ROOT / "data/private/money_messages.jsonl", ROOT / "data/private/wild_labeled.jsonl"),
@@ -221,9 +221,19 @@ class Labeler:
                     out[k] = rec[k]
 
             while True:
-                ans = self.ask("[a]ccept  [u]nsure  [r]esolver wrong  [e]dit again  [n]ote: ").lower()
+                menu = "[a]ccept  [u]nsure  [r]esolver wrong  [e]dit again  [n]ote"
+                if res.failed:
+                    menu += "  [x] correctly unresolvable (e.g. a range)"
+                ans = self.ask(menu + ": ").lower()
+                if ans == "x" and res.failed:
+                    # The resolver SHOULD refuse this (guidelines §2: ranges): not a bug.
+                    out["expected_unresolved"] = True
+                    out["resolver_wrong"] = False
+                    out["note"] = self.ask("  note (e.g. 'range'): ")
+                    return out
                 if ans in {"a", "u"} and res.failed:
-                    self._out("  an amount could not be resolved: [e]dit the span, or [r] enter the right value")
+                    self._out("  an amount could not be resolved: [e]dit the span, [r] enter the right value,"
+                              " or [x] if refusing is correct")
                     continue
                 if ans == "a":
                     return out

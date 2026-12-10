@@ -22,6 +22,7 @@ import argparse
 import json
 import re
 import tarfile
+import zlib
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
@@ -90,6 +91,13 @@ def iter_cmu_dog(folder: Path = EXT / "cmu_dog") -> Iterator[str]:
 def iter_hingcorpus(path: Path = EXT / "hingcorpus" / "L3Cube-HingCorpus_roman.tar.gz",
                     limit: int | None = None) -> Iterator[str]:
     """Stream sentences straight out of the .tar.gz without extracting it to disk."""
+    try:
+        yield from _iter_tar(path, limit)
+    except (EOFError, tarfile.ReadError, zlib.error):
+        print(f"(archive ended early: {path.name} is partial; using what was read)", flush=True)
+
+
+def _iter_tar(path: Path, limit: int | None) -> Iterator[str]:
     n = 0
     with tarfile.open(path, mode="r|gz") as tar:
         for member in tar:
@@ -110,9 +118,12 @@ def iter_hingcorpus(path: Path = EXT / "hingcorpus" / "L3Cube-HingCorpus_roman.t
 READERS = {"phinc": iter_phinc, "cmu_dog": iter_cmu_dog, "hingcorpus": iter_hingcorpus}
 
 
-def mine(source: str, limit: int | None = None) -> dict:
+def mine(source: str, limit: int | None = None, path: Path | None = None) -> dict:
     reader = READERS[source]
-    texts = reader(limit=limit) if source == "hingcorpus" else reader()
+    if source == "hingcorpus":
+        texts = reader(path, limit=limit) if path else reader(limit=limit)
+    else:
+        texts = reader()
     counts: Counter = Counter()
     seen: set[str] = set()
     out_path = DERIVED / f"{source}_money.jsonl"
@@ -141,9 +152,10 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser()
     p.add_argument("sources", nargs="+", choices=list(READERS))
     p.add_argument("--limit", type=int, help="max sentences to read (hingcorpus)")
+    p.add_argument("--path", type=Path, help="alternative archive path (hingcorpus), e.g. a partial prefix")
     a = p.parse_args(argv)
     for s in a.sources:
-        print(s, mine(s, a.limit))
+        print(s, mine(s, a.limit, a.path))
 
 
 if __name__ == "__main__":
