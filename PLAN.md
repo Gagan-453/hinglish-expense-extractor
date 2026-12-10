@@ -1,0 +1,121 @@
+# Hinglish Expense Extractor — Project Plan
+
+Users log expenses in casual Hinglish ("kal 250 ka petrol, aur 80 chai pe").
+A small open-source LLM, fine-tuned by us, turns each message into structured
+expense records. The ML pipeline and its evaluation are the product; the app
+comes last.
+
+> New to a term? Every bit of jargon used here is explained in
+> [docs/concepts.md](docs/concepts.md), which also describes how the code fits together.
+
+---
+
+## Agreed constraints (2026-12-10)
+
+| Topic | Decision |
+|---|---|
+| Budget | **Zero cost.** Free Colab/Kaggle GPUs, laptop (Apple M5, 24 GB), free API tiers only. |
+| Language | Romanised Hinglish only (no Devanagari) for v1. |
+| Currency | INR only. |
+| Model scope | Log expenses + say "this is not an expense". Queries ("kitna kharcha hua?") are handled by the app UI, not the model. |
+| Splits | Equal splits; we only record *my share*. No who-owes-whom ledger. |
+| Test set | Written by humans (user + 3–5 friends), ~300 messages, never used for training. Claude does not write test messages. |
+| Publishing | Public GitHub repo; dataset + model on Hugging Face Hub. Base-model licence must allow this. |
+
+## Core principle: the model reads, code calculates
+
+The model only **extracts** — it copies the relevant pieces of text (spans) out of
+the message and picks a category. Deterministic, unit-tested code **resolves**
+those spans into numbers and dates:
+
+```
+"kal dedh sau ka petrol"  ──model──▶  {amount: "dedh sau", item: "petrol", category: fuel, date: "kal"}
+                          ──code───▶  {amount: 150.00, item: "petrol", category: fuel, date: 2026-12-09}
+```
+
+The dividing line: anything that requires *understanding language* (which number
+belongs to which item, how far "kal" reaches, what category it is) → model.
+Anything that is a *fixed function* of the extracted text (number words,
+calendar arithmetic, division) → code.
+
+---
+
+## Phases
+
+Status legend: ⬜ not started · 🟨 in progress · ✅ done
+
+### Phase 0 — Setup ✅
+- `uv` project, Python 3.12, pytest, git repo.
+
+### Phase 1 — Schema, resolver, test set 🟨
+Goal: decide *exactly* what correct output looks like, and build the
+deterministic half of the system.
+- [x] Output schema (`schema.py`): the model's output (`Extraction`) and the final record (`Expense`).
+- [x] Resolver: number words, relative dates, splits, with unit tests.
+- [x] Grounding check: verify every extracted span really occurs in the message.
+- [x] Annotation guidelines draft (v0.1) (`docs/annotation_guidelines.md`).
+- [ ] Collection kit: scenario prompts to give to friends (not example messages).
+- [ ] Labelling CLI: shows the message, you enter spans, it shows resolved values for confirmation.
+- [ ] Collect ~300 messages → label → split ~100 dev / ~200 test (test is locked).
+
+### Phase 2 — Evaluation harness + baselines
+Goal: know the floor and the ceiling before training anything.
+- Matching predicted records to gold records; metrics with bootstrap confidence intervals.
+- Baselines, all behind the same `Extractor` interface:
+  1. Rule-based (regex + lexicons).
+  2. Small open models, few-shot prompted, run locally (candidates for fine-tuning).
+  3. Large model: a free-tier API model + a larger open model run locally (~14B, quantised).
+- Leaderboard (`results/leaderboard.md`).
+- **Error analysis on dev** → list of phenomena the training data must cover.
+
+### Phase 3 — Synthetic training data
+- Template generator using lexicons (labels correct by construction).
+- LLM-written messages using a local model or a free tier, kept only if they pass validation (grounding + resolvable).
+- Leakage check against the human test set (n-gram overlap).
+- Dataset card.
+
+### Phase 4 — Fine-tuning
+- QLoRA on Colab/Kaggle T4 GPUs (HF `transformers` + `peft` + `trl`, Unsloth).
+- Pick the base model using the phase-2 few-shot results.
+- Ablations: training-set size, model size, template vs LLM-generated data mix, constrained decoding on/off.
+- Error analysis on dev; one final run on test.
+
+### Phase 5 — Serving
+- Merge the LoRA adapter, convert to GGUF, quantise (Q8/Q4), serve with llama.cpp on CPU.
+- Measure the accuracy lost to quantisation, p50/p95 latency, and cost per 1k messages.
+- Deploy on a free tier (e.g. a Hugging Face Space on CPU).
+
+### Phase 6 — App
+- FastAPI + SQLite backend, simple polished web UI, Telegram bot.
+- Items with resolver flags (e.g. an unclear date) are shown for confirmation.
+
+### Phase 7 — Write-up
+- README with the results table, failure analysis, and cost/latency comparison.
+- Model card and dataset card on HF Hub.
+
+---
+
+## Decision log
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | Model outputs verbatim spans, not normalised values | Hallucinations become checkable (a span must exist in the input); model errors and resolver errors can be measured separately; copying is easier than arithmetic for small models. |
+| D2 | Category is a fixed list (enum), not a span | Choosing a category is classification (language understanding), so the model does it, but from a closed set we can score. |
+| D3 | JSON field order: `amount, item, category, date, split` | The model generates left to right; it writes the item before choosing the category, so the category can depend on it. |
+| D4 | "kal"/"parso" resolve to the **past** | In Hindi both words mean ±1/±2 days. Expenses are logged after they happen. This is a documented convention in code, not something the model guesses. |
+| D5 | Resolver never guesses silently; it returns `flags` | The app can ask the user to confirm instead of saving wrong data. |
+| D6 | Split = `{people: span, includes_me: bool}` | "4 log" (4 people including me) and "teen dosto ke saath" (me + 3 friends) need different arithmetic. Telling them apart is language understanding (model); the division is code. |
+| D7 | Every backend implements one `Extractor` interface | Rules, API models, and the fine-tuned model are evaluated by exactly the same harness. |
+| D8 | Money as `Decimal`, not `float` | `0.1 + 0.2 != 0.3` in floats; money must be exact. |
+| D9 | Python 3.12 pinned | The ML ecosystem lags behind the newest Python. |
+
+## Local resources (reuse, don't re-download)
+
+Models already on this machine (from the FieldMind project). Referenced by
+path; never copied into this repo.
+- `~/fieldmind-build/gguf/`: GGUF models for llama.cpp. Small candidates: Qwen3 0.6B/1.7B,
+  Qwen2.5 0.5B/1.5B/3B, Llama 3.2 1B/3B, Gemma 3 1B, Gemma 2 2B, SmolLM2 1.7B,
+  Granite 3.3 2B, OLMo-2 1B. Larger (free "big model" baseline / data generation):
+  Qwen2.5-7B, Llama-3.1-8B, Qwen2.5-14B (Q4).
+- `~/fieldmind-build/hf/`: full Hugging Face checkpoints (Qwen3-1.7B, Qwen2.5-0.5B, Llama 3.2 1B/3B, ...).
+- `llama-server` (Homebrew) and `ollama` are installed.

@@ -1,0 +1,170 @@
+# Concepts and architecture
+
+A guide to what we're building, the terms involved, and how the code is
+organised. Updated as new concepts appear in later phases.
+
+---
+
+## 1. The big picture
+
+```
+ user message + timestamp
+        │
+        ▼
+ ┌──────────────┐   Extraction (spans)   ┌──────────────┐   list[Expense]   ┌─────────┐
+ │  Extractor   │ ─────────────────────▶ │   Resolver   │ ────────────────▶ │   App   │
+ │ (the model)  │  "dedh sau", "kal"     │ (plain code) │   150.00, 9 Dec   │ / DB    │
+ └──────────────┘                        └──────────────┘                   └─────────┘
+        ▲                                        │
+        │                               flags: ["date_unresolved"] → ask the user
+  swappable: rules / API model /
+  few-shot small model / fine-tuned model
+```
+
+- **Extractor**: anything that turns text into an `Extraction`. We'll build
+  several (rule-based, prompted LLMs, our fine-tuned model). They are all
+  interchangeable because they share one interface (a single method:
+  `extract(text) -> Extraction`).
+- **Resolver**: ordinary Python that turns spans into exact values. It is
+  identical for every extractor, so comparisons between extractors are fair.
+- **Evaluation harness**: runs any extractor over the labelled data and scores it.
+
+---
+
+## 2. Glossary
+
+### Data and labelling
+- **Span**: a piece of text copied exactly from the input. In "kal 250 ka petrol",
+  `"250"` and `"petrol"` are spans.
+- **Extraction vs resolution**: *extraction* = finding the right spans (language
+  understanding). *Resolution* = turning spans into values ("dedh sau" → 150).
+- **Schema**: the exact format the output must follow (field names, types, allowed values).
+- **Gold label / ground truth**: the correct answer for an example, written by a human.
+- **Annotation guidelines**: written rules for labelling ambiguous cases, so that
+  every label follows the same convention. Without them, "accuracy" partly
+  measures disagreement between labellers.
+- **Synthetic data**: training examples we generate (from templates or with an
+  LLM) instead of collecting from real users.
+- **Train / dev / test split**:
+  - *train*: what the model learns from (synthetic, in our case).
+  - *dev* (development / validation set): what we look at while improving
+    things: tuning prompts, reading errors, choosing hyperparameters.
+  - *test*: looked at **rarely**, only to report final numbers. If you keep
+    improving against the test set, you indirectly fit to it and the number
+    stops meaning "how well does this work on new data".
+- **Data leakage / contamination**: test examples (or near-copies) ending up
+  in training data. This inflates scores. We check it with **n-gram overlap**
+  (an n-gram is a run of n consecutive words; many shared 5-grams = suspiciously similar).
+- **Distribution shift**: training data that looks different from real usage
+  (e.g. templates are too clean). This is the main risk of synthetic data, and
+  the reason the test set must be human-written.
+
+### Models
+- **LLM (large language model)**: a neural network trained to predict the
+  next token of text. "Small" here means about 0.5–2B (billion) parameters.
+- **Token**: the unit a model reads and writes, roughly a word piece.
+  "petrol" might be 1 token; "dedh" might be 2.
+- **Parameters / weights**: the numbers inside the model that training adjusts.
+- **Instruct model**: a base model further trained to follow instructions. We start from one.
+- **Prompting, zero-shot and few-shot**: using a model without training it.
+  *Zero-shot* = instructions only. *Few-shot* = instructions plus a few worked
+  examples in the prompt.
+- **Fine-tuning**: continuing to train a pre-trained model on our own
+  examples, so the behaviour is learned into the weights instead of explained
+  in the prompt each time.
+- **SFT (supervised fine-tuning)**: fine-tuning on (input, correct output) pairs.
+- **LoRA (Low-Rank Adaptation)**: instead of updating all of the model's
+  billions of weights, freeze them and train small extra matrices (an "adapter",
+  often <1% of the size). Far less memory, and the result is a small file.
+- **Quantisation**: storing weights with fewer bits (e.g. 4-bit instead of
+  16-bit). The model becomes about 4× smaller and faster, with a small accuracy cost.
+- **QLoRA**: LoRA trained on top of a 4-bit quantised base model. This is what
+  makes fine-tuning fit on a free 16 GB T4 GPU.
+- **Hyperparameters**: training settings we choose (learning rate, epochs, LoRA rank…).
+- **Epoch**: one full pass over the training data.
+- **Overfitting**: memorising training data instead of learning the pattern.
+  It shows up as training loss going down while dev accuracy stalls or drops.
+- **Inference**: running a trained model to get outputs.
+- **Decoding / constrained decoding**: decoding = how the model picks each next
+  token. *Constrained* decoding only allows tokens that keep the output valid
+  under a grammar (e.g. our JSON schema), so the JSON is always valid.
+- **Hallucination**: the model outputs something not supported by the input
+  (e.g. an amount that was never mentioned). Our spans make this detectable.
+- **GGUF / llama.cpp**: llama.cpp is a fast C++ program for running LLMs on CPUs
+  (and Apple chips); GGUF is its model file format.
+
+### Evaluation
+- **Baseline**: a simple reference system. A new method is only interesting if it beats the baselines.
+  - *Floor*: the simplest thing that works (our rule-based extractor).
+  - *Ceiling*: the strongest thing available (a big LLM).
+- **Exact match**: the whole output for a message is right. Strict but easy to understand.
+- **Precision / recall / F1**: for the records we predicted, *precision* = the
+  fraction that are correct; *recall* = the fraction of true records we found;
+  *F1* = their harmonic mean (high only if both are high).
+- **Record matching**: a message can contain several expenses, so before scoring
+  we pair each predicted record with the gold record it corresponds to.
+- **Confidence interval (CI)** and **bootstrap**: with only 200 test messages,
+  a score of 70% could plausibly be 64–76%. *Bootstrapping* estimates this
+  range by re-scoring many random resamples of the test set. If two models'
+  intervals overlap heavily, the difference may be noise.
+- **Ablation**: removing or changing one thing (e.g. half the training data)
+  to measure how much it contributes.
+- **Error analysis**: reading the failures and grouping them into categories
+  ("misses number words", "wrong date scope"). This tells us what to fix next.
+- **Latency p50 / p95**: the time per request that 50% / 95% of requests stay under.
+
+---
+
+## 3. How the code is organised
+
+```
+src/hinglish_expense/
+├── schema.py        ← data shapes: Extraction (model output), Expense (final record)
+├── grounding.py     ← "is every span really in the message?" check
+├── resolve/
+│   ├── text.py      ← spelling normalisation shared by all parsers
+│   ├── numbers.py   ← "dedh sau", "2.5k", "teen sau pachaas" → Decimal
+│   ├── dates.py     ← "kal", "parso", "pichle somvar", "5 tareekh" → date
+│   ├── split.py     ← (amount, "4 log") → my share
+│   └── __init__.py  ← resolve(extraction, ref_date) → list[Expense]
+├── pipeline.py      ← Extractor interface + process(text, ref_date, extractor)
+├── baselines/       ← (phase 2) rules, prompted LLMs
+├── eval/            ← (phase 2) matching, metrics, reports
+└── datagen/         ← (phase 3) synthetic data
+tests/               ← pytest unit tests for everything deterministic
+```
+
+### Key libraries
+- **Pydantic**: we declare the schema as Python classes. It validates JSON
+  against the schema (rejecting malformed model output) and can export a JSON
+  Schema, which we'll reuse for prompts and constrained decoding.
+- **pytest**: unit tests. The resolver must be very reliable, because any bug in
+  it caps every model's score.
+
+### Why `Decimal`?
+Floats are binary approximations (`0.1 + 0.2 = 0.30000000000000004`). Money
+must be exact, so amounts use Python's `Decimal`.
+
+### How the number parser works (`resolve/numbers.py`)
+1. **Normalise spelling.** Romanised Hindi has no standard spelling ("hazaar",
+   "hazar", "hajar"). One normalisation function is applied to *both* the
+   lexicon keys and the input, so the variants meet in the middle.
+2. **Tokenise**: split "2.5k" into `2.5` and `k`, and drop "rs", "₹", "/-".
+3. **Accumulate**, the way a human reads Indian numbers:
+   - plain numbers (`teen`=3, `pachaas`=50, `250`) add to the current group;
+   - `sau` (100) multiplies the current group;
+   - `hazaar` (1,000), `lakh` (100,000), `crore` (10⁷) close the group and add
+     it to the total;
+   - fractional words: `dedh` = 1.5, `dhai` = 2.5, and modifiers that change
+     the next number: `sawa` (+¼), `saadhe` (+½), `paune` (−¼).
+     So "saadhe teen sau" = (3 + ½) × 100 = 350.
+4. Anything unrecognised raises an error. The resolver turns it into a flag
+   instead of guessing.
+
+### How the date resolver works (`resolve/dates.py`)
+Every message has a reference date (when it was sent). The resolver tries
+patterns in order: no date → the reference date; `aaj`/`kal`/`parso` → 0/1/2
+days back; "N din/hafte/mahine pehle" → N days/weeks/months back; weekday
+names → the most recent such day; "5 tareekh" / "5th" / "5/12" → that day in
+the most recent month where it isn't in the future. If nothing matches → the
+reference date plus a `date_unresolved` flag.
