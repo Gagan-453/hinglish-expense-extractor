@@ -120,7 +120,7 @@ organised. Updated as new concepts appear in later phases.
   makes fine-tuning fit on a free 16 GB T4 GPU.
 - **Hyperparameters**: training settings we choose (learning rate, epochs, LoRA rank…).
 - **Epoch**: one full pass over the training data.
-- **Overfitting**: memorising training data instead of learning the pattern.
+- **Overfitting**: memorising training data instead of learning the pattern. It applies to hand-written rules too: rules fixed on seed 2's failures score 0.978 there but 0.943 on unseen seed 1.
   It shows up as training loss going down while dev accuracy stalls or drops.
 - **Inference**: running a trained model to get outputs.
 - **Decoding / constrained decoding**: decoding = how the model picks each next
@@ -172,7 +172,7 @@ src/hinglish_expense/
 │                      llm_filter.py (stage 2), noise.py (noise model)
 ├── datagen/         ← synthetic data: lexicon.py, generate.py
 ├── label.py         ← interactive labelling, dev/test split, label consistency check
-├── baselines/       ← (phase 2) rules, prompted LLMs
+├── baselines/       ← rules.py (regex + lexicons), oracle/nothing sanity checks; prompted LLMs next
 ├── eval/            ← (phase 2) matching, metrics, reports
 └── datagen/         ← (phase 3) synthetic data
 tests/               ← pytest unit tests for everything deterministic

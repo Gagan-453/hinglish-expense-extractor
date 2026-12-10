@@ -84,9 +84,9 @@ Human-written public text, used to measure and calibrate, and as a pool for a
 
 ### Phase 2 — Evaluation harness + baselines
 Goal: know the floor and the ceiling before training anything.
-- Matching predicted records to gold records; metrics with bootstrap confidence intervals.
+- [x] Matching predicted records to gold records; metrics with bootstrap confidence intervals.
 - Baselines, all behind the same `Extractor` interface:
-  1. Rule-based (regex + lexicons).
+  1. [x] Rule-based (regex + lexicons). Synthetic: 0.943 exact match on seed 1 (held out), 0.978 on seed 2 (tuned on).
   2. Small open models, few-shot prompted, run locally (candidates for fine-tuning).
   3. Large model: a free-tier API model + a larger open model run locally (~14B, quantised).
 - Leaderboard (`results/leaderboard.md`).
@@ -142,6 +142,7 @@ Goal: know the floor and the ceiling before training anything.
 | D19 | Two-stage filtering: cheap regex for recall, local LLM for precision | Regex alone kept ratings, politics and ads; the LLM alone is too slow for 52.9M sentences. |
 | D20 | LLM-scored candidates are a seeded random sample of stage-1 output | Random sampling keeps the pool representative; hand-checking rejected items estimates what the filter misses (selection bias). |
 | D21 | Found public text can be a test set; generated text never can | Real, unprompted human writing tests generalisation; generated text shares the training data's assumptions. |
+| D22 | Rule baseline tuned on synthetic seed 2 only; seed 1 is its held-out check | Tuning on what you score inflates the score (0.978 vs 0.943). Rules share the generator's lexicon, so synthetic scores flatter them; real data is the fair test. |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 

@@ -182,13 +182,28 @@ def amount_spans(text: str) -> tuple[list[str], list[tuple[int, int]]]:
     See ``amount_runs`` for the rules; this variant gives positions so callers
     can look at the words around an amount.
     """
-    text = _TIME.sub(" ", text)
+    toks, spans, _ = _amount_spans_with_matches(text)
+    return toks, spans
+
+
+def amount_char_spans(text: str, skip_years: bool = True) -> list[tuple[int, int]]:
+    """Character offsets [start, end) of each amount in ``text`` (e.g. for cutting exact spans).
+
+    ``skip_years=False`` for text known to be an expense log, where "petrol 1900" is money.
+    """
+    _, spans, matches = _amount_spans_with_matches(text, skip_years)
+    return [(matches[a].start(), matches[b - 1].end()) for a, b in spans]
+
+
+def _amount_spans_with_matches(text: str, skip_years: bool = True):
+    text = _TIME.sub(lambda m: " " * len(m.group()), text)   # same length: offsets stay valid
     matches = list(_TOKEN_POS.finditer(text))
     toks = [m.group() for m in matches]
     sks = [skeleton(t) for t in toks]
 
     def joined(i: int) -> bool:          # token i directly continues token i-1
-        return not text[matches[i - 1].end():matches[i].start()].strip()
+        gap = text[matches[i - 1].end():matches[i].start()]
+        return not gap.strip() and "\n" not in gap
 
     def numeric(i: int, in_run: bool) -> bool:
         if in_run and not joined(i):
@@ -223,16 +238,18 @@ def amount_spans(text: str) -> tuple[list[str], list[tuple[int, int]]]:
             if v < 10:
                 continue
             nxt = sks[b] if b < len(toks) else ""
-            if 1900 <= v <= 2099 and len(run[0]) == 4 and nxt not in CURRENCY:
+            if skip_years and 1900 <= v <= 2099 and len(run[0]) == 4 and nxt not in CURRENCY:
                 continue                                  # a year, not ₹2015
         before = text[max(matches[a].start() - 1, 0):matches[a].start()]
-        after = text[matches[b - 1].end():matches[b - 1].end() + 1]
-        if before in {"#", "/"} or after in {"%", "/"}:
+        after = text[matches[b - 1].end():matches[b - 1].end() + 2]
+        if after == "/-":
+            after = ""                                    # "Rs 500/-": Indian money style
+        if before in {"#", "/"} or after[:1] in {"%", "/"}:
             continue                                      # #254, 59%, 68/100, 7.8/10
         if a > 0 and sks[a - 1] in _set("rating score number no ep episode season part chapter"):
             continue
         keep.append((a, b))
-    return toks, keep
+    return toks, keep, matches
 
 
 def amount_runs(text: str) -> list[tuple[list[str], str | None]]:
