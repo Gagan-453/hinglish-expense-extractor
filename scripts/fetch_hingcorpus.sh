@@ -12,9 +12,13 @@ fetch() {
   local i=$1 start=$(( $1 * CHUNK )) end=$(( ($1 + 1) * CHUNK - 1 ))
   (( end >= TOTAL )) && end=$(( TOTAL - 1 ))
   local want=$(( end - start + 1 )) f="$OUT/parts/$(printf %03d "$i")"
-  for attempt in $(seq 1 20); do
-    [[ -f $f && $(stat -f%z "$f") -eq $want ]] && return 0
-    curl -s --max-time 900 -r "$start-$end" -o "$f" "$URL" || true
+  touch "$f"
+  for attempt in $(seq 1 50); do
+    local have; have=$(stat -f%z "$f")
+    (( have == want )) && return 0
+    (( have > want )) && : > "$f" && continue          # corrupted: start this chunk over
+    # resume: request only the bytes still missing and append them
+    curl -s --max-time 300 -r "$(( start + have ))-$end" "$URL" >> "$f" || true
   done
   echo "chunk $i failed" >&2; return 1
 }
