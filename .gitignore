@@ -8,3 +8,4 @@ data/synthetic/
 .env
 data/collection/contributors_private*
 data/private/
+.DS_Store
