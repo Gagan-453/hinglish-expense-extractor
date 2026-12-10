@@ -1,0 +1,41 @@
+import random
+from decimal import Decimal
+
+import pytest
+
+from hinglish_expense.datagen.generate import (english_words, generate, hindi_words, indian_commas,
+                                              render_amount)
+from hinglish_expense.grounding import ungrounded_spans
+from hinglish_expense.resolve.numbers import parse_number
+from hinglish_expense.schema import Extraction
+
+
+@pytest.mark.parametrize("n", [21, 99, 125, 150, 175, 250, 350, 999, 1500, 2500, 12000, 150000])
+def test_hindi_words_round_trip(n):
+    w = hindi_words(n, random.Random(n))
+    assert w is not None and parse_number(w) == Decimal(n)
+
+
+def test_other_renderings():
+    assert indian_commas(1500000) == "15,00,000" and indian_commas(1200) == "1,200"
+    assert english_words(300) == "three hundred" and english_words(37) is None
+    rng = random.Random(0)
+    for _ in range(300):
+        before, span, after = render_amount(2500, rng)
+        assert parse_number(span) == Decimal(2500)          # currency stays outside the span
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_every_example_is_grounded_and_valid(seed):
+    records, stats = generate(300, seed, noise_model={})
+    assert len(records) == 300
+    for r in records:
+        gold = Extraction.model_validate(r["gold"])
+        assert ungrounded_spans(r["text"], gold) == []
+    assert stats["accepted"] == 300
+
+
+def test_generation_is_reproducible():
+    a, _ = generate(50, 7, noise_model={})
+    b, _ = generate(50, 7, noise_model={})
+    assert a == b

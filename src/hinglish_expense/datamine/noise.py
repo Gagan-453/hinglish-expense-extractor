@@ -47,7 +47,7 @@ paanch das bees pachas please thoda wapas diye bheje bhej pay kiya ho gaya hoga 
 # Distinct words that must never be counted as a variant of another word.
 DISTINCT = set(TARGETS) | set("""
 hi ha haan ho he hu hun na ne main mai me mujhe tu tum to toh ab jab sab kab ke ki ka ko ya
-bhi pas paas khaya kaya kanya men min ps sau so kal kali
+bhi pas paas khaya kaya kanya men min ps sau so kal kali bilal khan
 """.split())
 _DISTINCT_SKELETONS = {skeleton(w) for w in DISTINCT}
 
@@ -103,8 +103,9 @@ def _ok_variant(cand: str, word: str) -> bool:
     # "hee" normalises to "hi": a different word, not a spelling of "nahi"
     if skeleton(cand) in _DISTINCT_SKELETONS and skeleton(cand) != skeleton(word):
         return False
-    # Letter repeats ("yaaar", "haiii") are variants however long; otherwise <= 2 edits.
-    return skeleton(cand) == skeleton(word) or levenshtein(cand, word) <= 2
+    # Letter repeats ("yaaar", "haiii") and vowel drops ("nhi") are variants; otherwise
+    # at most 1 edit ("bilal" is 2 edits from "bill" and is a name, not a spelling).
+    return skeleton(cand) == skeleton(word) or _is_vowel_drop(cand, word) or levenshtein(cand, word) <= 1
 
 
 def spelling_variants(counts: Counter, min_count: int = 3, max_variants: int = 8) -> dict:
