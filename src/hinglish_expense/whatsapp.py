@@ -1,0 +1,368 @@
+"""Mine exported WhatsApp chats (private, local-only) for real money language.
+
+    uv run python -m hinglish_expense.whatsapp import   # data/private/whatsapp/*.txt -> money_messages.jsonl
+    uv run python -m hinglish_expense.whatsapp report   # aggregate stats + resolver coverage
+
+Uses (see PLAN.md, "Real-chat data"):
+  1. resolver coverage: which real amount/date phrases our parsers can't read;
+  2. style statistics to calibrate synthetic data in phase 3;
+  3. a pool of candidates for a private "in-the-wild" evaluation set.
+These chats are NEVER used for training, never committed (data/private/ is
+git-ignored), and never sent to any external API.
+
+Privacy design: the terminal output contains only counts and number/date
+phrases. Anything that could contain names goes to data/private/report_private.md.
+Pseudonymisation replaces sender names (first names, also inside messages),
+phone numbers, long digit IDs, UPI handles/emails and URLs. It cannot catch
+every name a message mentions, which is one more reason the data stays local.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import difflib
+import hashlib
+import json
+import re
+import statistics
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+from .resolve.dates import DAYS_AGO, MONTHS, WEEKDAYS
+from .resolve.numbers import GROUP, HUNDRED, IGNORE, MODIFIER, UNITS, UnparseableNumber, parse_number
+from .resolve.text import skeleton, tokens
+
+ROOT = Path(__file__).resolve().parents[2]
+PRIVATE = ROOT / "data" / "private"
+EXPORTS = PRIVATE / "whatsapp"
+OUT = PRIVATE / "money_messages.jsonl"
+PSEUDONYMS = PRIVATE / "pseudonyms.json"
+STYLE = PRIVATE / "style_stats.json"
+PRIVATE_REPORT = PRIVATE / "report_private.md"
+
+# ---------------------------------------------------------------- parsing exports
+
+# Android: "10/12/26, 9:41 pm - Name: text"     iOS: "[10/12/26, 9:41:05 PM] Name: text"
+_ANDROID = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?\s+-\s+(.*)$", re.I)
+_IOS = re.compile(r"^\[(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?\]\s+(.*)$", re.I)
+_SKIP = re.compile(r"<media omitted>|(image|video|audio|sticker|gif|document) omitted|"
+                   r"this message was deleted|you deleted this message|missed (voice|video) call|"
+                   r"end-to-end encrypted|^null$", re.I)
+_EDITED = re.compile(r"\s*<this message was edited>\s*$", re.I)
+
+
+@dataclass
+class ChatMessage:
+    when: dt.datetime
+    sender: str
+    text: str
+
+
+def _clean_line(line: str) -> str:
+    return line.replace(" ", " ").replace(" ", " ").lstrip("‎‏﻿")
+
+
+def parse_export(content: str) -> list[ChatMessage]:
+    """Parse one exported chat. Day/month order is detected per file (India: DD/MM)."""
+    lines = [_clean_line(l) for l in content.splitlines()]
+    heads = [m for l in lines if (m := _ANDROID.match(l) or _IOS.match(l))]
+    day_first = not any(int(m.group(2)) > 12 for m in heads) or any(int(m.group(1)) > 12 for m in heads)
+
+    msgs: list[ChatMessage] = []
+    current: ChatMessage | None = None
+    for line in lines:
+        m = _ANDROID.match(line) or _IOS.match(line)
+        if not m:
+            if current is not None and line.strip():
+                current.text += "\n" + line          # continuation of a multi-line message
+            continue
+        a, b, y, hh, mm, ampm, rest = m.groups()
+        day, month = (int(a), int(b)) if day_first else (int(b), int(a))
+        year = int(y) + (2000 if len(y) == 2 else 0)
+        hour = int(hh) % 12 + (12 if ampm and ampm.lower().startswith("p") else 0) if ampm else int(hh)
+        sender, sep, text = rest.partition(": ")
+        current = None
+        if not sep:                                   # system line ("X added Y")
+            continue
+        try:
+            when = dt.datetime(year, month, day, hour, int(mm))
+        except ValueError:
+            continue
+        current = ChatMessage(when, sender.strip(), _EDITED.sub("", text))
+        msgs.append(current)
+    return [m for m in msgs if m.text.strip() and not _SKIP.search(m.text.strip())]
+
+
+# ---------------------------------------------------------------- pseudonymisation
+
+_PHONE = re.compile(r"\+?\d[\d \-]{8,}\d")
+_HANDLE = re.compile(r"[\w.\-]+@[\w.\-]+")
+_URL = re.compile(r"https?://\S+|www\.\S+", re.I)
+
+
+class Pseudonymiser:
+    """Stable mapping real name -> p1, p2...; chat file -> chat1, chat2... (stored privately)."""
+
+    def __init__(self, path: Path = PSEUDONYMS):
+        self.path = path
+        data = json.loads(path.read_text()) if path.exists() else {}
+        self.people: dict[str, str] = data.get("people", {})
+        self.chats: dict[str, str] = data.get("chats", {})
+
+    def person(self, name: str) -> str:
+        return self.people.setdefault(name, f"p{len(self.people) + 1}")
+
+    def chat(self, key: str) -> str:
+        return self.chats.setdefault(key, f"chat{len(self.chats) + 1}")
+
+    def scrub(self, text: str) -> str:
+        text = _URL.sub("<URL>", text)
+        text = _HANDLE.sub("<HANDLE>", text)
+        text = _PHONE.sub("<NUMBER_ID>", text)
+        for name, alias in self.people.items():
+            first = re.split(r"\s+", name.strip())[0]
+            if len(first) >= 3 and first[0].isalpha():
+                text = re.sub(rf"\b{re.escape(first)}\b", alias, text, flags=re.I)
+        return text
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps({"people": self.people, "chats": self.chats}, indent=1))
+
+
+# ---------------------------------------------------------------- money detection
+
+def _set(words: str) -> set[str]:
+    return {skeleton(w) for w in words.split()}
+
+
+CURRENCY = _set("rs rupay rupaye rupees rupee rupaya rupiya inr")
+MONEY_WORDS = _set(
+    "paise paisa pese paisay pay paid payment bhej bheja bheje bhejo bhejde bhejna diye diya "
+    "dena dedo kharcha kharch bill upi gpay phonepe paytm split share hisab hisaab total cost "
+    "price rate liya liye kharida udhaar udhar owe transfer sent received refund wapas cash "
+    "amount fees fee rent emi recharge")
+NOT_MONEY_AFTER = _set("baje bje am pm min mins minute minutes ghante ghanta hr hrs hour hours km "
+                       "sec secs th st nd rd percent din days saal year years")
+# Number words that are also common ordinary words ("so", "do", "saath" = with, "ek" = a).
+# They count as numbers only right before a scale word: "do hazaar", "ek sau".
+_AMBIGUOUS = _set("so do one half ek saath sat tin bis tis ten aat nau chah l k")
+_ALL_NUM = set(UNITS) | set(HUNDRED) | set(GROUP) | set(MODIFIER)
+NUMWORDS = _ALL_NUM - _AMBIGUOUS
+SCALE = (set(HUNDRED) | set(GROUP) | set(MODIFIER)) - _AMBIGUOUS
+
+
+def amount_runs(text: str) -> list[tuple[list[str], int, int]]:
+    """Maximal runs of numeric-looking tokens as (tokens, start, end_exclusive).
+
+    e.g. "kal dedh sau diye" -> [(['dedh', 'sau'], 1, 3)]; "2.5k" -> [(['2.5', 'k'], 0, 2)].
+    Times, durations and ordinals ("5 baje", "3 din", "5th") and lone digits < 10 are dropped.
+    """
+    toks = tokens(text)
+    sks = [skeleton(t) for t in toks]
+
+    def numeric(i: int, in_run: bool) -> bool:
+        if toks[i][0].isdigit() or sks[i] in NUMWORDS:
+            return True
+        if sks[i] in {"k", "l"}:
+            return in_run and toks[i - 1][0].isdigit()
+        if sks[i] in _AMBIGUOUS and sks[i] in _ALL_NUM:
+            return i + 1 < len(toks) and sks[i + 1] in SCALE
+        return False
+
+    spans: list[tuple[int, int]] = []
+    i = 0
+    while i < len(toks):
+        if numeric(i, False):
+            j = i + 1
+            while j < len(toks) and numeric(j, True):
+                j += 1
+            spans.append((i, j))
+            i = j
+        else:
+            i += 1
+
+    out = []
+    for a, b in spans:
+        run = toks[a:b]
+        if b < len(toks) and sks[b] in NOT_MONEY_AFTER:
+            continue
+        if len(run) == 1 and run[0].isdigit() and int(run[0]) < 10:
+            continue
+        out.append((run, a, b))
+    return out
+
+
+def is_money(text: str) -> bool:
+    runs = amount_runs(text)
+    if not runs:
+        return False
+    sks = {skeleton(t) for t in tokens(text)}
+    has_scale = any(skeleton(t) in SCALE or skeleton(t) in {"k", "l"} for r, _, _ in runs for t in r)
+    return "₹" in text or bool(sks & CURRENCY) or bool(sks & MONEY_WORDS) or has_scale
+
+
+# ---------------------------------------------------------------- import
+
+def import_exports(exports: Path = EXPORTS, out: Path = OUT, pseudonyms: Path = PSEUDONYMS) -> dict:
+    ps = Pseudonymiser(pseudonyms)
+    files = sorted(exports.glob("*.txt"))
+    parsed = [(f, parse_export(f.read_text(encoding="utf-8", errors="replace"))) for f in files]
+    for _, msgs in parsed:                     # register every sender before scrubbing any text
+        for m in msgs:
+            ps.person(m.sender)
+    records, seen = [], set()
+    total = 0
+    for f, msgs in parsed:
+        chat = ps.chat(f.stem)
+        total += len(msgs)
+        for m in msgs:
+            if not is_money(m.text):
+                continue
+            text = ps.scrub(m.text)
+            key = (chat, m.when.isoformat(), text)
+            if text in seen:                    # forwarded / repeated messages
+                continue
+            seen.add(text)
+            rid = f"{chat}-" + hashlib.sha1(repr(key).encode()).hexdigest()[:10]
+            records.append({"id": rid, "chat": chat, "sender": ps.person(m.sender),
+                            "ref_date": m.when.date().isoformat(), "text": text})
+    ps.save()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+    return {"files": len(files), "messages": total, "money_messages": len(records),
+            "senders": len(ps.people)}
+
+
+# ---------------------------------------------------------------- report
+
+_HI = _set("hai ha ka ki ke mein me aur se ko tha thi nahi nhi kya bhai de diya kar karo hua ho yaar "
+           "tu tum main mai mera meri wala bhi toh to abhi kal")
+_EN = _set("the is for and to i you paid it of in my your this that will was are be have please "
+           "send sent done ok okay bro")
+_DATE_VOCAB = set(DAYS_AGO) | set(WEEKDAYS) | set(MONTHS) | _set("tareekh tarikh pehle pichle")
+
+
+def _close_variants(counter: Counter, vocab: set[str], min_count: int = 2) -> list[tuple[str, str, int]]:
+    by_first: dict[str, list[str]] = {}
+    for v in vocab:
+        by_first.setdefault(v[:1], []).append(v)
+    out = []
+    for tok, n in counter.items():
+        sk = skeleton(tok)
+        if n < min_count or not tok.isalpha() or not 3 <= len(sk) <= 12 or sk in vocab or sk in IGNORE:
+            continue
+        match = difflib.get_close_matches(sk, by_first.get(sk[:1], []), n=1, cutoff=0.8)
+        if match:
+            out.append((tok, match[0], n))
+    return sorted(out, key=lambda x: -x[2])
+
+
+def _amount_format(run: list[str]) -> str:
+    sks = [skeleton(t) for t in run]
+    has_digit = any(t[0].isdigit() for t in run)
+    has_word = any(s in NUMWORDS for s in sks)
+    if has_digit and any(s in {"k", "l"} for s in sks):
+        return "digits+k/l"
+    if has_digit and has_word:
+        return "digits+words"
+    if has_word:
+        return "words"
+    if any("," in t for t in run):
+        return "digits_with_commas"
+    if any("." in t for t in run):
+        return "digits_decimal"
+    return "plain_digits"
+
+
+def _show(p: Path) -> str:
+    return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)
+
+
+def report(path: Path = OUT, style_path: Path = STYLE, private_path: Path = PRIVATE_REPORT) -> str:
+    recs = [json.loads(l) for l in path.read_text().splitlines() if l]
+    if not recs:
+        return "no messages; run `import` first"
+    texts = [r["text"] for r in recs]
+    toks = [tokens(t) for t in texts]
+    all_toks = Counter(t.lower() for ts in toks for t in ts)
+
+    formats, failures, after_amount = Counter(), Counter(), Counter()
+    parsed_ok = n_runs = 0
+    for t in texts:
+        tt = tokens(t)
+        for run, _, end in amount_runs(t):
+            n_runs += 1
+            formats[_amount_format(run)] += 1
+            try:
+                parse_number(" ".join(run))
+                parsed_ok += 1
+            except UnparseableNumber:
+                failures[" ".join(x.lower() for x in run)] += 1
+            if end < len(tt):
+                after_amount[tt[end].lower()] += 1
+
+    date_use = Counter()
+    for ts in toks:
+        for t in ts:
+            sk = skeleton(t)
+            if sk in DAYS_AGO:
+                date_use[f"relative ({t.lower()})"] += 1
+            elif sk in WEEKDAYS:
+                date_use["weekday"] += 1
+            elif sk in MONTHS:
+                date_use["month name"] += 1
+
+    lengths = [len(ts) for ts in toks]
+    hi = sum(1 for ts in toks for t in ts if skeleton(t) in _HI)
+    en = sum(1 for ts in toks for t in ts if skeleton(t) in _EN)
+    style = {
+        "n_messages": len(recs),
+        "n_chats": len({r["chat"] for r in recs}),
+        "n_senders": len({r["sender"] for r in recs}),
+        "date_range": [min(r["ref_date"] for r in recs), max(r["ref_date"] for r in recs)],
+        "tokens_median": statistics.median(lengths),
+        "tokens_p90": sorted(lengths)[int(0.9 * (len(lengths) - 1))],
+        "frac_multiline": round(sum("\n" in t for t in texts) / len(texts), 3),
+        "frac_all_lowercase": round(sum(t == t.lower() for t in texts) / len(texts), 3),
+        "frac_with_rupee_symbol": round(sum("₹" in t for t in texts) / len(texts), 3),
+        "frac_with_currency_word": round(sum(bool({skeleton(x) for x in ts} & CURRENCY) for ts in toks) / len(texts), 3),
+        "hindi_marker_share": round(hi / max(hi + en, 1), 3),
+        "amount_formats": dict(formats.most_common()),
+        "amount_parse_rate": round(parsed_ok / max(n_runs, 1), 3),
+        "date_expressions": dict(date_use.most_common()),
+    }
+    style_path.write_text(json.dumps(style, indent=1, ensure_ascii=False))
+
+    num_variants = _close_variants(all_toks, set(UNITS) | set(HUNDRED) | set(GROUP) | set(MODIFIER))
+    date_variants = _close_variants(all_toks, _DATE_VOCAB)
+    private_path.write_text(
+        "# Private report (do not commit or share)\n\n## Words right after amounts\n\n"
+        + "\n".join(f"- `{w}` × {n}" for w, n in after_amount.most_common(60))
+        + "\n\n## Possible spelling variants (may include names; check before sharing)\n\n"
+        + "\n".join(f"- `{t}` ≈ `{m}` × {n}" for t, m, n in num_variants + date_variants) + "\n")
+
+    lines = ["== style (also saved to data/private/style_stats.json) =="]
+    lines += [f"  {k}: {v}" for k, v in style.items()]
+    lines.append(f"== amount phrases the parser could not read ({sum(failures.values())} of {n_runs}) ==")
+    lines += [f"  {p!r} × {n}" for p, n in failures.most_common(40)]
+    lines.append(f"(words after amounts and spelling-variant candidates: see {_show(private_path)})")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="python -m hinglish_expense.whatsapp")
+    p.add_argument("cmd", choices=["import", "report"])
+    a = p.parse_args(argv)
+    if a.cmd == "import":
+        if not EXPORTS.exists() or not any(EXPORTS.glob("*.txt")):
+            raise SystemExit(f"put exported chats (.txt) in {EXPORTS.relative_to(ROOT)}/ first")
+        print(import_exports())
+    else:
+        print(report())
+
+
+if __name__ == "__main__":
+    main()

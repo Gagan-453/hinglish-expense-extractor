@@ -59,6 +59,16 @@ deterministic half of the system.
 - [ ] Labelling CLI: shows the message, you enter spans, it shows resolved values for confirmation.
 - [ ] Collect ~300 messages → label → split ~100 dev / ~200 test (test is locked).
 
+### Phase 1b — Real-chat data (private, local only)
+Exported WhatsApp chats about money, mined with `whatsapp.py`. Never committed,
+never used for training, never sent to an external API.
+- [x] Importer: parse Android/iOS exports, keep money messages, pseudonymise names/numbers/handles.
+- [x] Report: style statistics (for phase-3 calibration) + amount phrases the resolver can't parse.
+- [ ] **You:** export chats into `data/private/whatsapp/`, run `import` and `report`.
+- [ ] Fix resolver gaps the report reveals.
+- [ ] Later: label ~100–150 expense-describing messages as a private "in-the-wild" eval set,
+      evaluated with local models only; report aggregate scores.
+
 ### Phase 2 — Evaluation harness + baselines
 Goal: know the floor and the ceiling before training anything.
 - Matching predicted records to gold records; metrics with bootstrap confidence intervals.
@@ -112,6 +122,7 @@ Goal: know the floor and the ceiling before training anything.
 | D10 | Test prompts are plain-English situations; no Hinglish examples shown to contributors | Examples prime people to copy our phrasing, which would make the test set easier and less realistic. |
 | D11 | Hidden scenario tags stored with every message | Enables sliced evaluation (accuracy per phenomenon) without telling contributors what we're testing. |
 | D12 | Test messages stored exactly as written | Cleaning inputs would make the test easier than real usage. |
+| D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 
 ## Local resources (reuse, don't re-download)

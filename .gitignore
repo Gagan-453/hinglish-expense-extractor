@@ -7,3 +7,4 @@ __pycache__/
 data/synthetic/
 .env
 data/collection/contributors_private*
+data/private/

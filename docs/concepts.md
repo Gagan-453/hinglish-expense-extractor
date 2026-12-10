@@ -67,6 +67,13 @@ organised. Updated as new concepts appear in later phases.
 - **Pseudonymisation**: replacing real names with ids (c1, c2…) so a
   published dataset can't be traced back to people.
 
+- **In-the-wild evaluation**: testing on data that was not written for the
+  test (our private WhatsApp messages), to see how a model copes with real,
+  messy usage rather than with prompts we designed.
+- **Calibrating synthetic data**: measuring properties of real text (length,
+  digits vs number words, typo rate, Hindi/English mix) and making the
+  generator match them, to reduce distribution shift.
+
 ### Models
 - **LLM (large language model)**: a neural network trained to predict the
   next token of text. "Small" here means about 0.5–2B (billion) parameters.
@@ -137,6 +144,7 @@ src/hinglish_expense/
 │   └── __init__.py  ← resolve(extraction, ref_date) → list[Expense]
 ├── pipeline.py      ← Extractor interface + process(text, ref_date, extractor)
 ├── collect.py       ← test-set collection: make sheets, ingest replies, stats
+├── whatsapp.py      ← private chat mining: import (filter + pseudonymise), report
 ├── baselines/       ← (phase 2) rules, prompted LLMs
 ├── eval/            ← (phase 2) matching, metrics, reports
 └── datagen/         ← (phase 3) synthetic data
