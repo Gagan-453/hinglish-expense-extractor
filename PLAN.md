@@ -69,6 +69,19 @@ never used for training, never sent to an external API.
 - [ ] Later: label ~100–150 expense-describing messages as a private "in-the-wild" eval set,
       evaluated with local models only; report aggregate scores.
 
+### Phase 1c — Public data (replaces most of the friend collection)
+Human-written public text, used to measure and calibrate, and as a pool for a
+"found-data" test set that you label (no one has to write messages).
+- [x] Spelling variants from Google Dakshina (CC BY-SA): resolver now reads 97.6% of annotator spellings.
+- [x] Noise model from 56M real tokens (PHINC, CMU DoG, HingCorpus sample): spelling distributions + typo channel.
+- [x] Corpus miner: regex stage 1 (money/spend candidates) over PHINC, CMU DoG, HingCorpus.
+- [x] Local-LLM stage 2 (Qwen2.5-7B via llama-server, zero cost): P(spend) per candidate.
+- [ ] Full HingCorpus run (downloading), LLM-score a 10k random sample, keep P >= 0.9.
+- [ ] Label ~300 found messages (dev/test) with `label.py`; hand-check rejected samples for recall.
+
+### Phase 3 (started early) — Synthetic data
+- [x] Template generator v0: measured amount formats, noise and casing; labels verified by round-trip through the resolver.
+
 ### Phase 2 — Evaluation harness + baselines
 Goal: know the floor and the ceiling before training anything.
 - Matching predicted records to gold records; metrics with bootstrap confidence intervals.
@@ -125,6 +138,10 @@ Goal: know the floor and the ceiling before training anything.
 | D15 | Labelling tool never pre-fills answers | Pre-filled suggestions cause anchoring bias: annotators accept near-misses, so gold labels drift toward the suggesting system's errors. |
 | D16 | Dev/test membership = hash of message id (1/3 dev) | Stable as data grows: a message never moves between dev and test, so dev examples we've studied can't leak into test. |
 | D17 | Parser rejects adjacent plain numbers ("250-300", "250 300") | Ranges and lists used to be summed into a wrong amount; refusing lets the app ask instead. |
+| D18 | Spelling variants are added to lexicons explicitly, not via a fuzzy fallback | A "loose" matcher raised recall but turned "be", "this", "phone" into numbers on real tweets. Precision beats recall for amounts. |
+| D19 | Two-stage filtering: cheap regex for recall, local LLM for precision | Regex alone kept ratings, politics and ads; the LLM alone is too slow for 52.9M sentences. |
+| D20 | LLM-scored candidates are a seeded random sample of stage-1 output | Random sampling keeps the pool representative; hand-checking rejected items estimates what the filter misses (selection bias). |
+| D21 | Found public text can be a test set; generated text never can | Real, unprompted human writing tests generalisation; generated text shares the training data's assumptions. |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 

@@ -81,6 +81,22 @@ organised. Updated as new concepts appear in later phases.
 - **Hash-based split**: deciding dev vs test from a hash of each example's id.
   Unlike a random shuffle, adding new data never moves old examples between splits.
 
+- **Precision vs recall**: of the things a filter or matcher accepts, *precision*
+  is the share that are right; *recall* is the share of all right things it
+  accepts. Loosening a rule usually raises recall and lowers precision.
+- **Noisy channel model**: imagine text was typed correctly and then passed
+  through a "channel" that adds mistakes. Estimating how often each kind of
+  mistake happens (deletion, insertion, swap, wrong key) lets us add realistic
+  noise to synthetic data.
+- **LLM-assisted filtering**: using a language model as a classifier to pick
+  useful examples out of a large raw corpus.
+- **Selection bias**: if a filter decides what enters a dataset, the dataset
+  inherits the filter's blind spots. Checking a sample of rejected items
+  estimates how much is missed.
+- **Found data**: text that already exists (tweets, chats) rather than text
+  written for the project; it is free of our prompting but may differ from
+  the target use (messages to an expense bot).
+
 ### Models
 - **LLM (large language model)**: a neural network trained to predict the
   next token of text. "Small" here means about 0.5–2B (billion) parameters.
@@ -152,6 +168,9 @@ src/hinglish_expense/
 ├── pipeline.py      ← Extractor interface + process(text, ref_date, extractor)
 ├── collect.py       ← test-set collection: make sheets, ingest replies, stats
 ├── whatsapp.py      ← private chat mining: import (filter + pseudonymise), report
+├── datamine/        ← public data: variants.py (Dakshina), corpus.py (stage 1),
+│                      llm_filter.py (stage 2), noise.py (noise model)
+├── datagen/         ← synthetic data: lexicon.py, generate.py
 ├── label.py         ← interactive labelling, dev/test split, label consistency check
 ├── baselines/       ← (phase 2) rules, prompted LLMs
 ├── eval/            ← (phase 2) matching, metrics, reports
