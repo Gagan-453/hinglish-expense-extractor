@@ -93,3 +93,12 @@ def test_runs_do_not_glue_numbers_across_punctuation():
     assert runs("teen sau pachaas diye") == [["teen", "sau", "pachaas"]]
     assert wa.count_ranges("250-300 lagega") == 1 and wa.count_ranges("4 - 4.5k") == 1
     assert wa.count_ranges("12:30 baje") == 0
+
+
+def test_years_percentages_ratings_and_hashtags_are_not_amounts():
+    runs = lambda t: [r for r, _ in wa.amount_runs(t)]  # noqa: E731
+    assert runs("2015 ke sabse bada jhoot") == []
+    assert runs("rotten tomatoes ne 59% diya, metacritic 68/100") == []
+    assert runs("#254 welcome") == []
+    assert runs("17 inchi biceps") == []
+    assert runs("2015 rs ka recharge") == [["2015"]]     # a year-like number with currency is money

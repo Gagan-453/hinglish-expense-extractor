@@ -160,7 +160,9 @@ ITEM_WORDS = _set(
 # "500 ka petrol", "200 ki chai", "300 ke tickets"
 POSSESSIVE = _set("ka ki ke")
 NOT_MONEY_AFTER = _set("baje bje am pm min mins minute minutes ghante ghanta hr hrs hour hours km "
-                       "sec secs th st nd rd percent din days saal year years")
+                       "sec secs th st nd rd percent din days saal year years pratishat inch inchi "
+                       "cm mm kg gm gram grams ltr litre liter gb mb tb mbps fps rating stars star "
+                       "runs run wicket wickets overs over goals goal followers likes views rt")
 # Number words that are also common ordinary words ("so", "do", "saath" = with, "ek" = a).
 # They count as numbers only right before a scale word: "do hazaar", "ek sau".
 _AMBIGUOUS = _set("so do one half ek saath sat tin bis tis ten aat nau chah l k")
@@ -174,13 +176,11 @@ _TIME = re.compile(r"\b\d{1,2}:\d{2}\b")
 _RANGE_GAP = re.compile(r"^\s*(-|–|to|se)\s*$", re.I)
 
 
-def amount_runs(text: str) -> list[tuple[list[str], str | None]]:
-    """Maximal runs of numeric-looking tokens, each with the word that follows it.
+def amount_spans(text: str) -> tuple[list[str], list[tuple[int, int]]]:
+    """Tokens of ``text`` (clock times removed) and the [start, end) index of each amount run.
 
-    e.g. "kal dedh sau diye" -> [(['dedh', 'sau'], 'diye')]; "2.5k" -> [(['2.5', 'k'], None)].
-    A run only continues across whitespace (or nothing, as in "2.5k"): "12:30",
-    "250-300" and "51/42" are separate numbers, never one. Clock times,
-    durations, ordinals ("5 baje", "3 din", "5th") and lone digits < 10 are dropped.
+    See ``amount_runs`` for the rules; this variant gives positions so callers
+    can look at the words around an amount.
     """
     text = _TIME.sub(" ", text)
     matches = list(_TOKEN_POS.finditer(text))
@@ -213,15 +213,38 @@ def amount_runs(text: str) -> list[tuple[list[str], str | None]]:
         else:
             i += 1
 
-    out = []
+    keep = []
     for a, b in spans:
         run = toks[a:b]
         if b < len(toks) and sks[b] in NOT_MONEY_AFTER:
             continue
-        if len(run) == 1 and run[0].isdigit() and int(run[0]) < 10:
+        if len(run) == 1 and run[0].isdigit():
+            v = int(run[0])
+            if v < 10:
+                continue
+            nxt = sks[b] if b < len(toks) else ""
+            if 1900 <= v <= 2099 and len(run[0]) == 4 and nxt not in CURRENCY:
+                continue                                  # a year, not ₹2015
+        before = text[max(matches[a].start() - 1, 0):matches[a].start()]
+        after = text[matches[b - 1].end():matches[b - 1].end() + 1]
+        if before in {"#", "/"} or after in {"%", "/"}:
+            continue                                      # #254, 59%, 68/100, 7.8/10
+        if a > 0 and sks[a - 1] in _set("rating score number no ep episode season part chapter"):
             continue
-        out.append((run, toks[b] if b < len(toks) else None))
-    return out
+        keep.append((a, b))
+    return toks, keep
+
+
+def amount_runs(text: str) -> list[tuple[list[str], str | None]]:
+    """Maximal runs of numeric-looking tokens, each with the word that follows it.
+
+    e.g. "kal dedh sau diye" -> [(['dedh', 'sau'], 'diye')]; "2.5k" -> [(['2.5', 'k'], None)].
+    A run only continues across whitespace (or nothing, as in "2.5k"): "12:30",
+    "250-300" and "51/42" are separate numbers, never one. Clock times,
+    durations, ordinals ("5 baje", "3 din", "5th") and lone digits < 10 are dropped.
+    """
+    toks, spans = amount_spans(text)
+    return [(toks[a:b], toks[b] if b < len(toks) else None) for a, b in spans]
 
 
 def count_ranges(text: str) -> int:
