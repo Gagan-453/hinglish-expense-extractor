@@ -1,0 +1,58 @@
+[
+  {"id": "s01", "prompt": "You filled petrol for ₹500 today.", "tags": ["single", "fuel"]},
+  {"id": "s02", "prompt": "You had a cup of tea for ₹20 at the roadside stall.", "tags": ["single", "food", "small_amount"]},
+  {"id": "s03", "prompt": "An auto from the station to home cost ₹120.", "tags": ["single", "transport"]},
+  {"id": "s04", "prompt": "Yesterday you recharged your phone for ₹299.", "tags": ["single", "bills", "date_relative"]},
+  {"id": "s05", "prompt": "You bought vegetables for ₹150 this morning.", "tags": ["single", "groceries", "number_words_opportunity"]},
+  {"id": "s06", "prompt": "A haircut cost ₹250 the day before yesterday.", "tags": ["single", "personal", "date_relative"]},
+  {"id": "s07", "prompt": "You paid the electricity bill of ₹2,500.", "tags": ["single", "bills", "thousands"]},
+  {"id": "s08", "prompt": "You paid this month's rent of ₹12,000 on the 1st.", "tags": ["single", "rent", "date_explicit", "large_amount"]},
+  {"id": "s09", "prompt": "On Monday you bought medicines for ₹350 from the chemist.", "tags": ["single", "health", "date_weekday"]},
+  {"id": "s10", "prompt": "A movie ticket on Saturday cost ₹450.", "tags": ["single", "entertainment", "date_weekday"]},
+
+  {"id": "s11", "prompt": "Yesterday you spent ₹250 on petrol and ₹80 on tea.", "tags": ["multi", "date_carry"]},
+  {"id": "s12", "prompt": "Today: ₹40 on a samosa, ₹30 on a cold drink and ₹60 on an auto.", "tags": ["multi", "multi_3plus"]},
+  {"id": "s13", "prompt": "Yesterday ₹200 on groceries, and today ₹100 on milk.", "tags": ["multi", "date_multiple"]},
+  {"id": "s14", "prompt": "Tea and biscuits together cost ₹35.", "tags": ["shared_amount", "food"]},
+  {"id": "s15", "prompt": "At the mall you bought a shirt for ₹1,500 and jeans for ₹2,000.", "tags": ["multi", "shopping", "thousands"]},
+
+  {"id": "s16", "prompt": "Shoes cost ₹2,500. Write the amount in words, the way you'd say it out loud.", "tags": ["number_words", "instructed", "fraction_word"]},
+  {"id": "s17", "prompt": "Groceries came to ₹1,500. Write the amount in words, the way you'd say it out loud.", "tags": ["number_words", "instructed", "fraction_word"]},
+  {"id": "s18", "prompt": "The gym fee was ₹350. Write the amount in words, the way you'd say it out loud.", "tags": ["number_words", "instructed", "fraction_word"]},
+  {"id": "s19", "prompt": "Lunch cost ₹125. Write the amount in words, the way you'd say it out loud.", "tags": ["number_words", "instructed", "fraction_word"]},
+  {"id": "s20", "prompt": "A gift cost ₹1,750. Write the amount in words, the way you'd say it out loud.", "tags": ["number_words", "instructed", "fraction_word"]},
+  {"id": "s21", "prompt": "You bought a laptop for ₹55,000.", "tags": ["single", "shopping", "large_amount"]},
+  {"id": "s22", "prompt": "A family trip cost ₹1,20,000 in total.", "tags": ["single", "travel", "lakh"]},
+
+  {"id": "s23", "prompt": "Dinner for 4 people (including you) cost ₹1,200, split equally.", "tags": ["split", "split_includes_me"]},
+  {"id": "s24", "prompt": "You and 3 friends ordered pizza for ₹900 and split it equally.", "tags": ["split", "split_excludes_me"]},
+  {"id": "s25", "prompt": "A cab cost ₹400 and you split it half-half with a friend.", "tags": ["split", "split_half"]},
+  {"id": "s26", "prompt": "Last week the hotel on a trip cost ₹9,000, split among 6 friends including you.", "tags": ["split", "split_includes_me", "travel", "date_vague"]},
+  {"id": "s27", "prompt": "The bill was ₹1,200 but you only paid your share of ₹300.", "tags": ["split", "my_share_only"]},
+
+  {"id": "s28", "prompt": "A bus ticket three days ago cost ₹60.", "tags": ["single", "date_n_ago"]},
+  {"id": "s29", "prompt": "The doctor's fee last week was ₹500.", "tags": ["single", "health", "date_vague"]},
+  {"id": "s30", "prompt": "You bought books for ₹800 on the 5th of this month.", "tags": ["single", "education", "date_explicit"]},
+  {"id": "s31", "prompt": "Last Friday night you spent ₹200 on snacks.", "tags": ["single", "food", "date_weekday"]},
+  {"id": "s32", "prompt": "Parking yesterday evening cost ₹30.", "tags": ["single", "transport", "date_relative"]},
+
+  {"id": "s33", "prompt": "Log ₹70 for tea as quickly and lazily as you can type it.", "tags": ["messy", "short"]},
+  {"id": "s34", "prompt": "Log ₹1,100 spent at a restaurant, but write a long chatty message about the evening.", "tags": ["verbose", "food"]},
+  {"id": "s35", "prompt": "In one message, log lunch, first typing the wrong amount (₹150) and then correcting it to ₹180.", "tags": ["correction", "open_question"]},
+
+  {"id": "s36", "prompt": "Ask the bot how much you've spent this month.", "tags": ["not_expense", "query"]},
+  {"id": "s37", "prompt": "Tell the bot your salary got credited today.", "tags": ["not_expense", "income"]},
+  {"id": "s38", "prompt": "Tell the bot a friend paid you back ₹500.", "tags": ["not_expense", "money_received"]},
+  {"id": "s39", "prompt": "Tell the bot you need to pay a ₹999 internet bill tomorrow.", "tags": ["not_expense", "future"]},
+  {"id": "s40", "prompt": "Tell the bot you lent ₹1,000 to a friend.", "tags": ["loan", "open_question"]},
+  {"id": "s41", "prompt": "Say hi or thanks to the bot.", "tags": ["not_expense", "greeting"]},
+
+  {"id": "f01", "prompt": "Log something you actually spent money on in the last few days.", "tags": ["free"]},
+  {"id": "f02", "prompt": "Log another real expense from this week (different from the last one).", "tags": ["free"]},
+  {"id": "f03", "prompt": "Log a real expense, writing it exactly the way you'd text a friend.", "tags": ["free"]},
+  {"id": "f04", "prompt": "Log a whole day of real expenses in one message.", "tags": ["free", "multi"]},
+  {"id": "f05", "prompt": "Log something you recently split with friends or family.", "tags": ["free", "split"]},
+  {"id": "f06", "prompt": "Log an expense from earlier this month, mentioning when it happened.", "tags": ["free", "date_any"]},
+  {"id": "f07", "prompt": "Write anything you might send an expense bot that is NOT logging an expense.", "tags": ["free", "not_expense"]},
+  {"id": "f08", "prompt": "Log any expense, however you like.", "tags": ["free"]}
+]

@@ -54,7 +54,8 @@ deterministic half of the system.
 - [x] Resolver: number words, relative dates, splits, with unit tests.
 - [x] Grounding check: verify every extracted span really occurs in the message.
 - [x] Annotation guidelines draft (v0.1) (`docs/annotation_guidelines.md`).
-- [ ] Collection kit: scenario prompts to give to friends (not example messages).
+- [x] Collection kit: 49 plain-English scenarios with hidden tags (`data/collection/`), contributor instructions, per-contributor shuffled sheets, ingest + stats CLI (`collect.py`).
+- [ ] **You:** send sheets to 5–6 people + do one yourself; ingest replies.
 - [ ] Labelling CLI: shows the message, you enter spans, it shows resolved values for confirmation.
 - [ ] Collect ~300 messages → label → split ~100 dev / ~200 test (test is locked).
 
@@ -108,6 +109,10 @@ Goal: know the floor and the ceiling before training anything.
 | D7 | Every backend implements one `Extractor` interface | Rules, API models, and the fine-tuned model are evaluated by exactly the same harness. |
 | D8 | Money as `Decimal`, not `float` | `0.1 + 0.2 != 0.3` in floats; money must be exact. |
 | D9 | Python 3.12 pinned | The ML ecosystem lags behind the newest Python. |
+| D10 | Test prompts are plain-English situations; no Hinglish examples shown to contributors | Examples prime people to copy our phrasing, which would make the test set easier and less realistic. |
+| D11 | Hidden scenario tags stored with every message | Enables sliced evaluation (accuracy per phenomenon) without telling contributors what we're testing. |
+| D12 | Test messages stored exactly as written | Cleaning inputs would make the test easier than real usage. |
+| D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 
 ## Local resources (reuse, don't re-download)
 

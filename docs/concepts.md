@@ -59,6 +59,14 @@ organised. Updated as new concepts appear in later phases.
   (e.g. templates are too clean). This is the main risk of synthetic data, and
   the reason the test set must be human-written.
 
+- **Priming**: showing people (or a model) an example nudges them to imitate
+  it. That's why contributors get plain-English situations, not sample messages.
+- **Sliced evaluation**: reporting accuracy separately for subsets ("slices")
+  of the test set, e.g. messages with splits vs without. One overall number
+  hides where a model fails; slices show it.
+- **Pseudonymisation**: replacing real names with ids (c1, c2…) so a
+  published dataset can't be traced back to people.
+
 ### Models
 - **LLM (large language model)**: a neural network trained to predict the
   next token of text. "Small" here means about 0.5–2B (billion) parameters.
@@ -128,6 +136,7 @@ src/hinglish_expense/
 │   ├── split.py     ← (amount, "4 log") → my share
 │   └── __init__.py  ← resolve(extraction, ref_date) → list[Expense]
 ├── pipeline.py      ← Extractor interface + process(text, ref_date, extractor)
+├── collect.py       ← test-set collection: make sheets, ingest replies, stats
 ├── baselines/       ← (phase 2) rules, prompted LLMs
 ├── eval/            ← (phase 2) matching, metrics, reports
 └── datagen/         ← (phase 3) synthetic data

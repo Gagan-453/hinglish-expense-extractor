@@ -6,3 +6,4 @@ __pycache__/
 *.safetensors
 data/synthetic/
 .env
+data/collection/contributors_private*

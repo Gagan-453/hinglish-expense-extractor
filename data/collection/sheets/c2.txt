@@ -1,0 +1,51 @@
+Reply with the same numbers: '1. <your message>', '2. <your message>', ...
+
+1. Log a real expense, writing it exactly the way you'd text a friend.
+2. A haircut cost ₹250 the day before yesterday.
+3. Last Friday night you spent ₹200 on snacks.
+4. Log an expense from earlier this month, mentioning when it happened.
+5. A family trip cost ₹1,20,000 in total.
+6. Log something you actually spent money on in the last few days.
+7. A bus ticket three days ago cost ₹60.
+8. You and 3 friends ordered pizza for ₹900 and split it equally.
+9. Tell the bot a friend paid you back ₹500.
+10. At the mall you bought a shirt for ₹1,500 and jeans for ₹2,000.
+11. Log any expense, however you like.
+12. In one message, log lunch, first typing the wrong amount (₹150) and then correcting it to ₹180.
+13. An auto from the station to home cost ₹120.
+14. Yesterday you recharged your phone for ₹299.
+15. Parking yesterday evening cost ₹30.
+16. You paid this month's rent of ₹12,000 on the 1st.
+17. Write anything you might send an expense bot that is NOT logging an expense.
+18. Ask the bot how much you've spent this month.
+19. You had a cup of tea for ₹20 at the roadside stall.
+20. Groceries came to ₹1,500. Write the amount in words, the way you'd say it out loud.
+21. Log ₹1,100 spent at a restaurant, but write a long chatty message about the evening.
+22. Tell the bot you lent ₹1,000 to a friend.
+23. You bought books for ₹800 on the 5th of this month.
+24. On Monday you bought medicines for ₹350 from the chemist.
+25. Log a whole day of real expenses in one message.
+26. Tell the bot you need to pay a ₹999 internet bill tomorrow.
+27. Say hi or thanks to the bot.
+28. The doctor's fee last week was ₹500.
+29. Last week the hotel on a trip cost ₹9,000, split among 6 friends including you.
+30. The gym fee was ₹350. Write the amount in words, the way you'd say it out loud.
+31. Tea and biscuits together cost ₹35.
+32. You bought vegetables for ₹150 this morning.
+33. Today: ₹40 on a samosa, ₹30 on a cold drink and ₹60 on an auto.
+34. You filled petrol for ₹500 today.
+35. Shoes cost ₹2,500. Write the amount in words, the way you'd say it out loud.
+36. Tell the bot your salary got credited today.
+37. Yesterday you spent ₹250 on petrol and ₹80 on tea.
+38. Dinner for 4 people (including you) cost ₹1,200, split equally.
+39. A cab cost ₹400 and you split it half-half with a friend.
+40. Log ₹70 for tea as quickly and lazily as you can type it.
+41. The bill was ₹1,200 but you only paid your share of ₹300.
+42. A gift cost ₹1,750. Write the amount in words, the way you'd say it out loud.
+43. You paid the electricity bill of ₹2,500.
+44. A movie ticket on Saturday cost ₹450.
+45. Yesterday ₹200 on groceries, and today ₹100 on milk.
+46. Log something you recently split with friends or family.
+47. Log another real expense from this week (different from the last one).
+48. Lunch cost ₹125. Write the amount in words, the way you'd say it out loud.
+49. You bought a laptop for ₹55,000.
