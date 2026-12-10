@@ -169,16 +169,30 @@ NUMWORDS = _ALL_NUM - _AMBIGUOUS
 SCALE = (set(HUNDRED) | set(GROUP) | set(MODIFIER)) - _AMBIGUOUS
 
 
-def amount_runs(text: str) -> list[tuple[list[str], int, int]]:
-    """Maximal runs of numeric-looking tokens as (tokens, start, end_exclusive).
+_TOKEN_POS = re.compile(r"\d+(?:[.,]\d+)*|[a-z]+", re.I)
+_TIME = re.compile(r"\b\d{1,2}:\d{2}\b")
+_RANGE_GAP = re.compile(r"^\s*(-|–|to|se)\s*$", re.I)
 
-    e.g. "kal dedh sau diye" -> [(['dedh', 'sau'], 1, 3)]; "2.5k" -> [(['2.5', 'k'], 0, 2)].
-    Times, durations and ordinals ("5 baje", "3 din", "5th") and lone digits < 10 are dropped.
+
+def amount_runs(text: str) -> list[tuple[list[str], str | None]]:
+    """Maximal runs of numeric-looking tokens, each with the word that follows it.
+
+    e.g. "kal dedh sau diye" -> [(['dedh', 'sau'], 'diye')]; "2.5k" -> [(['2.5', 'k'], None)].
+    A run only continues across whitespace (or nothing, as in "2.5k"): "12:30",
+    "250-300" and "51/42" are separate numbers, never one. Clock times,
+    durations, ordinals ("5 baje", "3 din", "5th") and lone digits < 10 are dropped.
     """
-    toks = tokens(text)
+    text = _TIME.sub(" ", text)
+    matches = list(_TOKEN_POS.finditer(text))
+    toks = [m.group() for m in matches]
     sks = [skeleton(t) for t in toks]
 
+    def joined(i: int) -> bool:          # token i directly continues token i-1
+        return not text[matches[i - 1].end():matches[i].start()].strip()
+
     def numeric(i: int, in_run: bool) -> bool:
+        if in_run and not joined(i):
+            return False
         if toks[i][0].isdigit() or sks[i] in NUMWORDS:
             return True
         if sks[i] in {"k", "l"}:
@@ -206,8 +220,19 @@ def amount_runs(text: str) -> list[tuple[list[str], int, int]]:
             continue
         if len(run) == 1 and run[0].isdigit() and int(run[0]) < 10:
             continue
-        out.append((run, a, b))
+        out.append((run, toks[b] if b < len(toks) else None))
     return out
+
+
+def count_ranges(text: str) -> int:
+    """Price ranges like '250-300', '4-4.5k', '200 se 250', '200 to 250'."""
+    text = _TIME.sub(" ", text)
+    ms = list(_TOKEN_POS.finditer(text))
+    n = 0
+    for x, y in zip(ms, ms[1:]):
+        if x.group()[0].isdigit() and y.group()[0].isdigit() and _RANGE_GAP.match(text[x.end():y.start()]):
+            n += 1
+    return n
 
 
 def is_money(text: str) -> bool:
@@ -216,8 +241,8 @@ def is_money(text: str) -> bool:
         return False
     toks = tokens(text)
     sks = {skeleton(t) for t in toks}
-    has_scale = any(skeleton(t) in SCALE or skeleton(t) in {"k", "l"} for r, _, _ in runs for t in r)
-    possessive = any(end < len(toks) and skeleton(toks[end]) in POSSESSIVE for _, _, end in runs)
+    has_scale = any(skeleton(t) in SCALE or skeleton(t) in {"k", "l"} for r, _ in runs for t in r)
+    possessive = any(nxt is not None and skeleton(nxt) in POSSESSIVE for _, nxt in runs)
     return ("₹" in text or bool(sks & (CURRENCY | MONEY_WORDS | ITEM_WORDS))
             or has_scale or possessive)
 
@@ -311,8 +336,7 @@ def report(path: Path = OUT, style_path: Path = STYLE, private_path: Path = PRIV
     formats, failures, after_amount = Counter(), Counter(), Counter()
     parsed_ok = n_runs = 0
     for t in texts:
-        tt = tokens(t)
-        for run, _, end in amount_runs(t):
+        for run, nxt in amount_runs(t):
             n_runs += 1
             formats[_amount_format(run)] += 1
             try:
@@ -320,8 +344,8 @@ def report(path: Path = OUT, style_path: Path = STYLE, private_path: Path = PRIV
                 parsed_ok += 1
             except UnparseableNumber:
                 failures[" ".join(x.lower() for x in run)] += 1
-            if end < len(tt):
-                after_amount[tt[end].lower()] += 1
+            if nxt is not None:
+                after_amount[nxt.lower()] += 1
 
     date_use = Counter()
     for ts in toks:
@@ -351,6 +375,7 @@ def report(path: Path = OUT, style_path: Path = STYLE, private_path: Path = PRIV
         "hindi_marker_share": round(hi / max(hi + en, 1), 3),
         "amount_formats": dict(formats.most_common()),
         "amount_parse_rate": round(parsed_ok / max(n_runs, 1), 3),
+        "messages_with_price_range": sum(count_ranges(t) > 0 for t in texts),
         "date_expressions": dict(date_use.most_common()),
     }
     style_path.write_text(json.dumps(style, indent=1, ensure_ascii=False))

@@ -84,3 +84,12 @@ def test_names_only_scrubbed_within_their_own_chat(tmp_path):
     out = tmp_path / "m.jsonl"
     wa.import_exports(exports, out, tmp_path / "p.json")
     assert "petrol" in out.read_text()        # a display name elsewhere must not erase real words
+
+
+def test_runs_do_not_glue_numbers_across_punctuation():
+    runs = lambda t: [r for r, _ in wa.amount_runs(t)]  # noqa: E731
+    assert runs("12:30 pe milte, 250-300 lagega") == [["250"], ["300"]]
+    assert runs("2.5k bhej") == [["2.5", "k"]]
+    assert runs("teen sau pachaas diye") == [["teen", "sau", "pachaas"]]
+    assert wa.count_ranges("250-300 lagega") == 1 and wa.count_ranges("4 - 4.5k") == 1
+    assert wa.count_ranges("12:30 baje") == 0
