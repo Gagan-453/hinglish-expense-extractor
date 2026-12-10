@@ -40,3 +40,11 @@ def test_vague_dates_are_flagged(span, expected):
                                   "31 tareekh"])  # on 10 Dec: Nov has no 31st -> ask, don't guess
 def test_unknown_falls_back_with_flag(span):
     assert resolve_date(span, REF) == (REF, ["date_unresolved"])
+
+
+@pytest.mark.parametrize("span, expected", [
+    ("pichhale budhawar", dt.date(2026, 12, 9)), ("do din pahale", dt.date(2026, 12, 8)),
+    ("5 sitamber", dt.date(2026, 9, 5)), ("10 octomber", dt.date(2026, 10, 10)),
+])
+def test_attested_date_variants(span, expected):
+    assert resolve_date(span, REF) == (expected, [])

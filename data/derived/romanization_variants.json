@@ -1,0 +1,729 @@
+{
+ "words": {
+  "एक": {
+   "kind": "number",
+   "value": "1",
+   "spellings": {
+    "ek": 9
+   },
+   "not_understood": {}
+  },
+  "दो": {
+   "kind": "number",
+   "value": "2",
+   "spellings": {
+    "do": 3
+   },
+   "not_understood": {}
+  },
+  "तीन": {
+   "kind": "number",
+   "value": "3",
+   "spellings": {
+    "teen": 2,
+    "tin": 1
+   },
+   "not_understood": {}
+  },
+  "चार": {
+   "kind": "number",
+   "value": "4",
+   "spellings": {
+    "char": 3
+   },
+   "not_understood": {}
+  },
+  "पांच": {
+   "kind": "number",
+   "value": "5",
+   "spellings": {
+    "paanch": 5,
+    "panch": 2
+   },
+   "not_understood": {}
+  },
+  "छह": {
+   "kind": "number",
+   "value": "6",
+   "spellings": {
+    "chhah": 2,
+    "cheh": 1
+   },
+   "not_understood": {}
+  },
+  "सात": {
+   "kind": "number",
+   "value": "7",
+   "spellings": {
+    "saat": 6,
+    "sat": 1
+   },
+   "not_understood": {}
+  },
+  "आठ": {
+   "kind": "number",
+   "value": "8",
+   "spellings": {
+    "aath": 3
+   },
+   "not_understood": {}
+  },
+  "नौ": {
+   "kind": "number",
+   "value": "9",
+   "spellings": {
+    "nau": 3
+   },
+   "not_understood": {}
+  },
+  "दस": {
+   "kind": "number",
+   "value": "10",
+   "spellings": {
+    "das": 3,
+    "dus": 1
+   },
+   "not_understood": {}
+  },
+  "ग्यारह": {
+   "kind": "number",
+   "value": "11",
+   "spellings": {
+    "gyarah": 2,
+    "gyaarah": 1
+   },
+   "not_understood": {}
+  },
+  "बारह": {
+   "kind": "number",
+   "value": "12",
+   "spellings": {
+    "barah": 4
+   },
+   "not_understood": {}
+  },
+  "तेरह": {
+   "kind": "number",
+   "value": "13",
+   "spellings": {
+    "terah": 2,
+    "terh": 1
+   },
+   "not_understood": {}
+  },
+  "चौदह": {
+   "kind": "number",
+   "value": "14",
+   "spellings": {
+    "chaudah": 3
+   },
+   "not_understood": {}
+  },
+  "पंद्रह": {
+   "kind": "number",
+   "value": "15",
+   "spellings": {
+    "pandrah": 3
+   },
+   "not_understood": {}
+  },
+  "सोलह": {
+   "kind": "number",
+   "value": "16",
+   "spellings": {
+    "solah": 3
+   },
+   "not_understood": {}
+  },
+  "सत्रह": {
+   "kind": "number",
+   "value": "17",
+   "spellings": {
+    "satrah": 3
+   },
+   "not_understood": {}
+  },
+  "अठारह": {
+   "kind": "number",
+   "value": "18",
+   "spellings": {
+    "atharah": 2,
+    "atarah": 1,
+    "athaarah": 1
+   },
+   "not_understood": {}
+  },
+  "उन्नीस": {
+   "kind": "number",
+   "value": "19",
+   "spellings": {
+    "unnis": 3,
+    "unnees": 1
+   },
+   "not_understood": {}
+  },
+  "बीस": {
+   "kind": "number",
+   "value": "20",
+   "spellings": {
+    "bis": 2,
+    "bees": 1
+   },
+   "not_understood": {}
+  },
+  "इक्कीस": {
+   "kind": "number",
+   "value": "21",
+   "spellings": {
+    "ekkis": 2,
+    "ikkis": 2,
+    "ekkees": 1,
+    "ikkees": 1
+   },
+   "not_understood": {}
+  },
+  "पच्चीस": {
+   "kind": "number",
+   "value": "25",
+   "spellings": {
+    "pachis": 2,
+    "pachchis": 1
+   },
+   "not_understood": {}
+  },
+  "छब्बीस": {
+   "kind": "number",
+   "value": "26",
+   "spellings": {
+    "chhabbis": 2,
+    "chhabees": 1
+   },
+   "not_understood": {}
+  },
+  "उनतीस": {
+   "kind": "number",
+   "value": "29",
+   "spellings": {
+    "untees": 3,
+    "unatees": 1
+   },
+   "not_understood": {}
+  },
+  "तीस": {
+   "kind": "number",
+   "value": "30",
+   "spellings": {
+    "tees": 3,
+    "tis": 1
+   },
+   "not_understood": {}
+  },
+  "चौंतीस": {
+   "kind": "number",
+   "value": "34",
+   "spellings": {
+    "chauntis": 3
+   },
+   "not_understood": {}
+  },
+  "पैंतीस": {
+   "kind": "number",
+   "value": "35",
+   "spellings": {
+    "paintees": 1,
+    "pantis": 1,
+    "pentis": 1
+   },
+   "not_understood": {
+    "pantis": 1
+   }
+  },
+  "चालीस": {
+   "kind": "number",
+   "value": "40",
+   "spellings": {
+    "chalis": 6
+   },
+   "not_understood": {}
+  },
+  "चवालीस": {
+   "kind": "number",
+   "value": "44",
+   "spellings": {
+    "chavalis": 2,
+    "chawalis": 1
+   },
+   "not_understood": {}
+  },
+  "सैंतालीस": {
+   "kind": "number",
+   "value": "47",
+   "spellings": {
+    "saintalis": 2,
+    "saitalis": 1
+   },
+   "not_understood": {}
+  },
+  "पचास": {
+   "kind": "number",
+   "value": "50",
+   "spellings": {
+    "pachas": 2,
+    "pachaas": 1
+   },
+   "not_understood": {}
+  },
+  "छप्पन": {
+   "kind": "number",
+   "value": "56",
+   "spellings": {
+    "chhappan": 2,
+    "chhapan": 1
+   },
+   "not_understood": {}
+  },
+  "साठ": {
+   "kind": "number",
+   "value": "60",
+   "spellings": {
+    "sath": 2,
+    "saath": 1
+   },
+   "not_understood": {}
+  },
+  "चौंसठ": {
+   "kind": "number",
+   "value": "64",
+   "spellings": {
+    "chaunsath": 2,
+    "chausath": 1
+   },
+   "not_understood": {}
+  },
+  "सत्तर": {
+   "kind": "number",
+   "value": "70",
+   "spellings": {
+    "sattar": 3
+   },
+   "not_understood": {}
+  },
+  "पचहत्तर": {
+   "kind": "number",
+   "value": "75",
+   "spellings": {
+    "pachattar": 2,
+    "pachhattar": 1
+   },
+   "not_understood": {}
+  },
+  "छिहत्तर": {
+   "kind": "number",
+   "value": "76",
+   "spellings": {
+    "chihttr": 2,
+    "chhihtr": 1,
+    "chhihtter": 1,
+    "chhihttr": 1,
+    "chihater": 1,
+    "chihattr": 1
+   },
+   "not_understood": {
+    "chhihtter": 1,
+    "chihater": 1
+   }
+  },
+  "नवासी": {
+   "kind": "number",
+   "value": "89",
+   "spellings": {
+    "navasi": 2,
+    "nawasi": 1
+   },
+   "not_understood": {}
+  },
+  "नब्बे": {
+   "kind": "number",
+   "value": "90",
+   "spellings": {
+    "nabbe": 3
+   },
+   "not_understood": {}
+  },
+  "छै": {
+   "kind": "number",
+   "value": "6",
+   "spellings": {
+    "chai": 1,
+    "chhai": 1,
+    "chhe": 1
+   },
+   "not_understood": {
+    "chai": 1,
+    "chhai": 1
+   }
+  },
+  "सौ": {
+   "kind": "number",
+   "value": "100",
+   "spellings": {
+    "sau": 3
+   },
+   "not_understood": {}
+  },
+  "हजार": {
+   "kind": "number",
+   "value": "1000",
+   "spellings": {
+    "hajar": 3
+   },
+   "not_understood": {}
+  },
+  "लाख": {
+   "kind": "number",
+   "value": "100000",
+   "spellings": {
+    "lakh": 4,
+    "laakh": 3
+   },
+   "not_understood": {}
+  },
+  "करोड़": {
+   "kind": "number",
+   "value": "10000000",
+   "spellings": {
+    "crode": 1,
+    "crore": 1,
+    "karor": 1
+   },
+   "not_understood": {}
+  },
+  "डेढ़": {
+   "kind": "number",
+   "value": "1.5",
+   "spellings": {
+    "dedh": 3
+   },
+   "not_understood": {}
+  },
+  "ढाई": {
+   "kind": "number",
+   "value": "2.5",
+   "spellings": {
+    "dhai": 3
+   },
+   "not_understood": {}
+  },
+  "आधा": {
+   "kind": "number",
+   "value": "0.5",
+   "spellings": {
+    "aadha": 3,
+    "aadhaa": 1
+   },
+   "not_understood": {}
+  },
+  "साढ़े": {
+   "kind": "modifier",
+   "value": "150",
+   "spellings": {
+    "sadhe": 3
+   },
+   "not_understood": {}
+  },
+  "आज": {
+   "kind": "days_ago",
+   "spellings": {
+    "aaj": 9
+   },
+   "not_understood": {}
+  },
+  "कल": {
+   "kind": "days_ago",
+   "spellings": {
+    "kal": 10
+   },
+   "not_understood": {}
+  },
+  "सोमवार": {
+   "kind": "weekday",
+   "spellings": {
+    "somwar": 5,
+    "somvar": 1
+   },
+   "not_understood": {}
+  },
+  "मंगलवार": {
+   "kind": "weekday",
+   "spellings": {
+    "mangalvaar": 1,
+    "mangalvar": 1,
+    "mangalwar": 1
+   },
+   "not_understood": {}
+  },
+  "बुधवार": {
+   "kind": "weekday",
+   "spellings": {
+    "budhwar": 2,
+    "budhawar": 1
+   },
+   "not_understood": {}
+  },
+  "गुरुवार": {
+   "kind": "weekday",
+   "spellings": {
+    "guruwar": 2,
+    "guruvar": 1
+   },
+   "not_understood": {}
+  },
+  "शुक्रवार": {
+   "kind": "weekday",
+   "spellings": {
+    "shukravaar": 1,
+    "shukravar": 1,
+    "shukrawar": 1
+   },
+   "not_understood": {}
+  },
+  "शनिवार": {
+   "kind": "weekday",
+   "spellings": {
+    "shanivar": 2,
+    "shaniwar": 1
+   },
+   "not_understood": {}
+  },
+  "रविवार": {
+   "kind": "weekday",
+   "spellings": {
+    "ravivaar": 1,
+    "ravivar": 1,
+    "raviwar": 1
+   },
+   "not_understood": {}
+  },
+  "पहले": {
+   "kind": "past_marker",
+   "spellings": {
+    "pahle": 3,
+    "pehle": 2,
+    "pahale": 1
+   },
+   "not_understood": {}
+  },
+  "पिछले": {
+   "kind": "last",
+   "spellings": {
+    "pchhale": 1,
+    "pichhale": 1,
+    "pichhle": 1
+   },
+   "not_understood": {
+    "pchhale": 1
+   }
+  },
+  "पिछला": {
+   "kind": "last",
+   "spellings": {
+    "pichhala": 2,
+    "pichhlaa": 1
+   },
+   "not_understood": {}
+  },
+  "पिछली": {
+   "kind": "last",
+   "spellings": {
+    "pichhali": 2,
+    "pichhli": 1
+   },
+   "not_understood": {}
+  },
+  "दिन": {
+   "kind": "unit_days",
+   "spellings": {
+    "din": 3
+   },
+   "not_understood": {}
+  },
+  "हफ्ते": {
+   "kind": "unit_days",
+   "spellings": {
+    "hafte": 3
+   },
+   "not_understood": {}
+  },
+  "महीने": {
+   "kind": "unit_month",
+   "spellings": {
+    "mahine": 3
+   },
+   "not_understood": {}
+  },
+  "महीना": {
+   "kind": "unit_month",
+   "spellings": {
+    "mahina": 3
+   },
+   "not_understood": {}
+  },
+  "जनवरी": {
+   "kind": "month",
+   "spellings": {
+    "january": 3
+   },
+   "not_understood": {}
+  },
+  "फरवरी": {
+   "kind": "month",
+   "spellings": {
+    "february": 3
+   },
+   "not_understood": {}
+  },
+  "मार्च": {
+   "kind": "month",
+   "spellings": {
+    "march": 8
+   },
+   "not_understood": {}
+  },
+  "अप्रैल": {
+   "kind": "month",
+   "spellings": {
+    "april": 6
+   },
+   "not_understood": {}
+  },
+  "जून": {
+   "kind": "month",
+   "spellings": {
+    "june": 6
+   },
+   "not_understood": {}
+  },
+  "जुलाई": {
+   "kind": "month",
+   "spellings": {
+    "july": 3
+   },
+   "not_understood": {}
+  },
+  "अगस्त": {
+   "kind": "month",
+   "spellings": {
+    "august": 3
+   },
+   "not_understood": {}
+  },
+  "सितंबर": {
+   "kind": "month",
+   "spellings": {
+    "september": 1,
+    "sitamber": 1,
+    "sitanbar": 1
+   },
+   "not_understood": {
+    "sitanbar": 1
+   }
+  },
+  "अक्टूबर": {
+   "kind": "month",
+   "spellings": {
+    "october": 2,
+    "octomber": 1
+   },
+   "not_understood": {}
+  },
+  "नवंबर": {
+   "kind": "month",
+   "spellings": {
+    "november": 3
+   },
+   "not_understood": {}
+  },
+  "दिसंबर": {
+   "kind": "month",
+   "spellings": {
+    "december": 3
+   },
+   "not_understood": {}
+  }
+ },
+ "missing_from_lexicon": [
+  "बाईस",
+  "तेईस",
+  "चौबीस",
+  "सत्ताईस",
+  "अट्ठाईस",
+  "इकतीस",
+  "बत्तीस",
+  "तैंतीस",
+  "छत्तीस",
+  "सैंतीस",
+  "अड़तीस",
+  "उनतालीस",
+  "इकतालीस",
+  "बयालीस",
+  "तैंतालीस",
+  "पैंतालीस",
+  "छियालीस",
+  "अड़तालीस",
+  "उनचास",
+  "इक्यावन",
+  "बावन",
+  "तिरपन",
+  "चौवन",
+  "पचपन",
+  "सत्तावन",
+  "अट्ठावन",
+  "उनसठ",
+  "इकसठ",
+  "बासठ",
+  "तिरसठ",
+  "पैंसठ",
+  "छियासठ",
+  "सड़सठ",
+  "अड़सठ",
+  "उनहत्तर",
+  "इकहत्तर",
+  "बहत्तर",
+  "तिहत्तर",
+  "चौहत्तर",
+  "सतहत्तर",
+  "अठहत्तर",
+  "उन्यासी",
+  "अस्सी",
+  "इक्यासी",
+  "बयासी",
+  "तिरासी",
+  "चौरासी",
+  "पचासी",
+  "छियासी",
+  "सत्तासी",
+  "अट्ठासी",
+  "इक्यानवे",
+  "बानवे",
+  "तिरानवे",
+  "चौरानवे",
+  "पचानवे",
+  "छियानवे",
+  "सत्तानवे",
+  "अट्ठानवे",
+  "निन्यानवे",
+  "पाँच",
+  "छः",
+  "हज़ार",
+  "सवा",
+  "पौने",
+  "परसों",
+  "नरसों",
+  "वीरवार",
+  "इतवार",
+  "हफ़्ते",
+  "हफ्ता",
+  "हफ़्ता"
+ ],
+ "attestation_coverage": 0.976
+}

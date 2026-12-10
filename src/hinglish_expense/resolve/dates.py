@@ -32,21 +32,21 @@ FILLER = _set("ko ki ke ka se mein me pe par on the at wala wale vali wali "
               "date tareekh tarikh tarik th st nd rd")
 DAYS_AGO = _map({0: "aaj aj today abhi", 1: "kal kl yesterday", 2: "parso parson",
                  3: "narso narson"})
-PAST_MARKER = _set("pehle pahle pehele ago back")
-LAST = _set("pichle pichhle pichla pichli last previous")
+PAST_MARKER = _set("pehle pahle pehele pahale ago back")
+LAST = _set("pichle pichhle pichla pichli pichhale pichhala pichhali last previous")
 THIS = _set("is iss this")
 UNIT_DAYS = _map({1: "din day days", 7: "hafte hafta hafton week weeks"})
 UNIT_MONTH = _set("mahine mahina mahino month months")
 WEEKDAYS = _map({
     0: "somvar somwar monday mon", 1: "mangalvar mangal tuesday tue",
-    2: "budhvar budh wednesday wed", 3: "guruvar veervar brihaspativar thursday thu",
+    2: "budhvar budhawar budh wednesday wed", 3: "guruvar veervar brihaspativar thursday thu",
     4: "shukravar shukra friday fri", 5: "shanivar shani saturday",
     6: "ravivar itvar itwaar raviwar sunday",
 })
 MONTHS = _map({
     1: "jan january", 2: "feb february", 3: "mar march", 4: "apr april", 5: "may",
-    6: "jun june", 7: "jul july", 8: "aug august", 9: "sep sept september",
-    10: "oct october", 11: "nov november", 12: "dec december",
+    6: "jun june", 7: "jul july", 8: "aug august", 9: "sep sept september sitambar sitamber",
+    10: "oct october octomber", 11: "nov november", 12: "dec december",
 })
 
 

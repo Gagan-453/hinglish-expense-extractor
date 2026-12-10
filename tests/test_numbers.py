@@ -43,3 +43,20 @@ def test_no_lexicon_collisions():
 @pytest.mark.parametrize("span, n", [("teen", 3), ("4 log", 4), ("char dosto", 4), ("5", 5)])
 def test_parse_count(span, n):
     assert parse_count(span) == n
+
+
+# Spellings attested by Dakshina annotators (data/derived/romanization_variants.json).
+@pytest.mark.parametrize("span, expected", [
+    ("terh", "13"), ("atarah", "18"), ("ekkis", "21"), ("unatees", "29"), ("pentis", "35"),
+    ("chaunsath", "64"), ("chihattar", "76"), ("do karor", "20000000"),
+])
+def test_attested_variants(span, expected):
+    assert parse_number(span) == Decimal(expected)
+
+
+# Common words that a "loose" spelling matcher turned into numbers on real tweets (PHINC).
+# They must never parse: a wrong amount is worse than asking the user.
+@pytest.mark.parametrize("word", ["be", "this", "phone", "then", "lal", "chance", "chacha", "chai", "der"])
+def test_common_words_are_not_numbers(word):
+    with pytest.raises(UnparseableNumber):
+        parse_number(word)

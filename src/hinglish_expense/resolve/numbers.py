@@ -42,22 +42,22 @@ _HINDI_UNITS = {
     0: "shunya zero", 1: "ek", 2: "do", 3: "teen tin", 4: "char chaar",
     5: "paanch panch", 6: "chhe che chah chhah chheh", 7: "saat sat",
     8: "aath aat", 9: "nau nao", 10: "das dus", 11: "gyarah gyara igyarah",
-    12: "barah bara", 13: "terah tera", 14: "chaudah chauda chodah", 15: "pandrah pandra",
-    16: "solah sola", 17: "satrah satra", 18: "atharah athara", 19: "unnis unis",
-    20: "bees bis", 21: "ikkis ikkees", 22: "bais baees", 23: "teis", 24: "chaubis chaubees",
+    12: "barah bara", 13: "terah tera terh", 14: "chaudah chauda chodah", 15: "pandrah pandra",
+    16: "solah sola", 17: "satrah satra", 18: "atharah athara atarah", 19: "unnis unis",
+    20: "bees bis", 21: "ikkis ikkees ekkis ekkees", 22: "bais baees", 23: "teis", 24: "chaubis chaubees",
     25: "pachchis pachees pacchis", 26: "chhabbis chabbees", 27: "sattais", 28: "atthais athais",
-    29: "untees untis", 30: "tees tis", 31: "iktees iktis", 32: "battees battis",
-    33: "taintees taintis", 34: "chauntees chauntis", 35: "paintees paintis",
+    29: "untees untis unatees", 30: "tees tis", 31: "iktees iktis", 32: "battees battis",
+    33: "taintees taintis", 34: "chauntees chauntis", 35: "paintees paintis pentis",
     36: "chhattees chattis", 37: "saintees saintis", 38: "adtees artis", 39: "untalis untaalees",
     40: "chalis chaalees chaalis", 41: "iktalis", 42: "bayalis", 43: "taintalis",
-    44: "chavalis chauvalis", 45: "paintalis", 46: "chhiyalis", 47: "saintalis",
+    44: "chavalis chauvalis", 45: "paintalis", 46: "chhiyalis", 47: "saintalis saitalis",
     48: "adtalis artalis", 49: "unchas", 50: "pachas pachaas", 51: "ikyavan",
     52: "bavan baavan", 53: "tirpan", 54: "chauvan", 55: "pachpan", 56: "chhappan chappan",
     57: "sattavan", 58: "atthavan", 59: "unsath", 60: "saath", 61: "iksath",
-    62: "basath", 63: "tirsath", 64: "chausath", 65: "painsath", 66: "chhiyasath",
+    62: "basath", 63: "tirsath", 64: "chausath chaunsath", 65: "painsath", 66: "chhiyasath",
     67: "sadsath", 68: "adsath arsath", 69: "unhattar", 70: "sattar", 71: "ikhattar",
     72: "bahattar", 73: "tihattar", 74: "chauhattar", 75: "pachhattar pachattar",
-    76: "chhihattar", 77: "sathattar", 78: "athhattar", 79: "unasi", 80: "assi",
+    76: "chhihattar chihattar chihattr chihttr", 77: "sathattar", 78: "athhattar", 79: "unasi", 80: "assi",
     81: "ikyasi", 82: "bayasi", 83: "tirasi", 84: "chaurasi", 85: "pachasi",
     86: "chhiyasi", 87: "sattasi", 88: "athasi", 89: "navasi", 90: "nabbe nabbey",
     91: "ikyanave", 92: "banave", 93: "tiranave", 94: "chauranave", 95: "pachanave",
@@ -78,7 +78,7 @@ UNITS |= _lex({1.5: "dedh derh dedha", 2.5: "dhai dhaai adhai", 0.5: "aadha adha
 
 HUNDRED = _lex({100: "sau so hundred"})
 GROUP = _lex({1000: "hazaar hazar hajar thousand k", 100000: "lakh lac lakhs l",
-              10000000: "crore cr karod"})
+              10000000: "crore cr karod karor crode"})
 MODIFIER = _lex({0.25: "sawa sava", 0.5: "saadhe sadhe", -0.25: "paune pone"})
 
 # Tokens that may appear in an amount span but carry no value.
