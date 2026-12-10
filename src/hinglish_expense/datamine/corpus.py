@@ -19,7 +19,6 @@ These are public posts, but @handles and URLs are still scrubbed.
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import re
 import tarfile
@@ -99,8 +98,8 @@ def iter_hingcorpus(path: Path = EXT / "hingcorpus" / "L3Cube-HingCorpus_roman.t
             f = tar.extractfile(member)
             if f is None:
                 continue
-            for line in io.TextIOWrapper(f, encoding="utf-8", errors="replace"):
-                line = line.strip()
+            for raw in iter(f.readline, b""):          # stream mode: no TextIOWrapper (not seekable)
+                line = raw.decode("utf-8", errors="replace").strip()
                 if line:
                     yield line
                     n += 1
