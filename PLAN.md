@@ -56,7 +56,7 @@ deterministic half of the system.
 - [x] Annotation guidelines draft (v0.1) (`docs/annotation_guidelines.md`).
 - [x] Collection kit: 49 plain-English scenarios with hidden tags (`data/collection/`), contributor instructions, per-contributor shuffled sheets, ingest + stats CLI (`collect.py`).
 - [ ] **You:** send sheets to 5–6 people + do one yourself; ingest replies.
-- [ ] Labelling CLI: shows the message, you enter spans, it shows resolved values for confirmation.
+- [x] Labelling CLI (`label.py`): no pre-fill, grounding-checked spans, resolver output confirmed or corrected, resumable; `split` (hash-based, stable) and `check` (resolver regression test).
 - [ ] Collect ~300 messages → label → split ~100 dev / ~200 test (test is locked).
 
 ### Phase 1b — Real-chat data (private, local only)
@@ -122,6 +122,9 @@ Goal: know the floor and the ceiling before training anything.
 | D10 | Test prompts are plain-English situations; no Hinglish examples shown to contributors | Examples prime people to copy our phrasing, which would make the test set easier and less realistic. |
 | D11 | Hidden scenario tags stored with every message | Enables sliced evaluation (accuracy per phenomenon) without telling contributors what we're testing. |
 | D12 | Test messages stored exactly as written | Cleaning inputs would make the test easier than real usage. |
+| D15 | Labelling tool never pre-fills answers | Pre-filled suggestions cause anchoring bias: annotators accept near-misses, so gold labels drift toward the suggesting system's errors. |
+| D16 | Dev/test membership = hash of message id (1/3 dev) | Stable as data grows: a message never moves between dev and test, so dev examples we've studied can't leak into test. |
+| D17 | Parser rejects adjacent plain numbers ("250-300", "250 300") | Ranges and lists used to be summed into a wrong amount; refusing lets the app ask instead. |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 

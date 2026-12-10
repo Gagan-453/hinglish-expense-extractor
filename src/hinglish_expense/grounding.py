@@ -20,6 +20,10 @@ def _norm(s: str) -> str:
     return _WS.sub(" ", s.lower()).strip()
 
 
+def is_grounded(span: str, text: str) -> bool:
+    return bool(_norm(span)) and _norm(span) in _norm(text)
+
+
 def ungrounded_spans(text: str, extraction: Extraction) -> list[str]:
     """Return 'field: span' for every span not found in ``text`` (case/space-insensitive)."""
     haystack = _norm(text)

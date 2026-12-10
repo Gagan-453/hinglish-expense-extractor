@@ -74,6 +74,13 @@ organised. Updated as new concepts appear in later phases.
   digits vs number words, typo rate, Hindi/English mix) and making the
   generator match them, to reduce distribution shift.
 
+- **Anchoring bias**: people adjust too little from a suggestion they're shown.
+  Pre-filled labels would pull gold labels toward the suggesting model's errors.
+- **Regression test**: a test that checks something which used to work still
+  works. Every human-confirmed resolver output becomes one (`label check`).
+- **Hash-based split**: deciding dev vs test from a hash of each example's id.
+  Unlike a random shuffle, adding new data never moves old examples between splits.
+
 ### Models
 - **LLM (large language model)**: a neural network trained to predict the
   next token of text. "Small" here means about 0.5–2B (billion) parameters.
@@ -145,6 +152,7 @@ src/hinglish_expense/
 ├── pipeline.py      ← Extractor interface + process(text, ref_date, extractor)
 ├── collect.py       ← test-set collection: make sheets, ingest replies, stats
 ├── whatsapp.py      ← private chat mining: import (filter + pseudonymise), report
+├── label.py         ← interactive labelling, dev/test split, label consistency check
 ├── baselines/       ← (phase 2) rules, prompted LLMs
 ├── eval/            ← (phase 2) matching, metrics, reports
 └── datagen/         ← (phase 3) synthetic data
