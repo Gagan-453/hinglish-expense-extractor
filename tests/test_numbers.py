@@ -18,7 +18,7 @@ from hinglish_expense.resolve.numbers import UNITS, UnparseableNumber, parse_cou
     ("dedh sau", "150"), ("dhai hazaar", "2500"), ("saadhe teen sau", "350"),
     ("sawa sau", "125"), ("paune do sau", "175"), ("sawa do hazaar", "2250"), ("dedh", "1.5"),
     # English
-    ("two hundred fifty", "250"), ("fifty", "50"), ("one thousand", "1000"),
+    ("two hundred fifty", "250"), ("twenty five", "25"), ("two hundred twenty five", "225"), ("fifty", "50"), ("one thousand", "1000"),
 ])
 def test_parse_number(span, expected):
     assert parse_number(span) == Decimal(expected)
@@ -28,7 +28,8 @@ def test_integers_print_plainly():
     assert str(parse_number("250")) == "250"
 
 
-@pytest.mark.parametrize("span", ["", "petrol", "kuch", "sawa", "0", "250-300 approx"])
+@pytest.mark.parametrize("span", ["", "petrol", "kuch", "sawa", "0", "250-300 approx",
+                                  "250-300", "250 300", "do teen", "teen do sau"])
 def test_unparseable_raises(span):
     with pytest.raises(UnparseableNumber):
         parse_number(span)

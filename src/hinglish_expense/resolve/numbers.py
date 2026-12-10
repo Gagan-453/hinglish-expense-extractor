@@ -103,6 +103,7 @@ def parse_number(span: str) -> Decimal:
     current: Decimal | None = None
     pending_mod: Decimal | None = None
     saw_value = False
+    prev_unit: tuple[Decimal, bool] | None = None   # (value, was_digits) of the previous token if it was a unit
 
     for raw in toks:
         if raw[0].isdigit():
@@ -127,11 +128,20 @@ def parse_number(span: str) -> Decimal:
                 raise UnparseableNumber(f"{span!r}: unknown word {raw!r}")
 
         if kind == "unit":
+            is_digits = raw[0].isdigit()
+            if prev_unit is not None:
+                # Two plain numbers in a row are only valid as "twenty five" (tens word + digit word).
+                # "250 300" / "250-300" (a range) or "do teen" must not silently become a sum.
+                pv, p_digits = prev_unit
+                if p_digits or is_digits or not (pv >= 20 and pv % 10 == 0 and value < 10):
+                    raise UnparseableNumber(f"{span!r}: adjacent numbers")
+            prev_unit = (value, is_digits)
             if pending_mod is not None:
                 value = value + pending_mod
                 pending_mod = None
             current = (current or 0) + value
         else:
+            prev_unit = None
             base = current
             if base is None:
                 base = Decimal(1)
