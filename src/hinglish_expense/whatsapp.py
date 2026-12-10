@@ -117,11 +117,18 @@ class Pseudonymiser:
     def chat(self, key: str) -> str:
         return self.chats.setdefault(key, f"chat{len(self.chats) + 1}")
 
-    def scrub(self, text: str) -> str:
+    def scrub(self, text: str, names: set[str]) -> str:
+        """Replace URLs, handles, long numbers, and the first names of ``names``.
+
+        ``names`` should be the senders of the same chat: replacing every sender
+        of every chat would also erase ordinary words that happen to be someone's
+        display name in some large group.
+        """
         text = _URL.sub("<URL>", text)
         text = _HANDLE.sub("<HANDLE>", text)
         text = _PHONE.sub("<NUMBER_ID>", text)
-        for name, alias in self.people.items():
+        for name in names:
+            alias = self.person(name)
             first = re.split(r"\s+", name.strip())[0]
             if len(first) >= 3 and first[0].isalpha():
                 text = re.sub(rf"\b{re.escape(first)}\b", alias, text, flags=re.I)
@@ -144,6 +151,14 @@ MONEY_WORDS = _set(
     "dena dedo kharcha kharch bill upi gpay phonepe paytm split share hisab hisaab total cost "
     "price rate liya liye kharida udhaar udhar owe transfer sent received refund wapas cash "
     "amount fees fee rent emi recharge")
+# Things people spend on: "500 petrol", "chai 20".
+ITEM_WORDS = _set(
+    "petrol diesel cng chai coffee dinner lunch breakfast nashta khana food zomato swiggy pizza "
+    "auto cab uber ola rapido metro bus train ticket tickets flight hotel movie recharge bill "
+    "rent kiraya groceries sabzi doodh milk medicine dawai doctor gym haircut shopping clothes "
+    "shoes gift party drinks beer trip fare parking toll")
+# "500 ka petrol", "200 ki chai", "300 ke tickets"
+POSSESSIVE = _set("ka ki ke")
 NOT_MONEY_AFTER = _set("baje bje am pm min mins minute minutes ghante ghanta hr hrs hour hours km "
                        "sec secs th st nd rd percent din days saal year years")
 # Number words that are also common ordinary words ("so", "do", "saath" = with, "ek" = a).
@@ -199,9 +214,12 @@ def is_money(text: str) -> bool:
     runs = amount_runs(text)
     if not runs:
         return False
-    sks = {skeleton(t) for t in tokens(text)}
+    toks = tokens(text)
+    sks = {skeleton(t) for t in toks}
     has_scale = any(skeleton(t) in SCALE or skeleton(t) in {"k", "l"} for r, _, _ in runs for t in r)
-    return "₹" in text or bool(sks & CURRENCY) or bool(sks & MONEY_WORDS) or has_scale
+    possessive = any(end < len(toks) and skeleton(toks[end]) in POSSESSIVE for _, _, end in runs)
+    return ("₹" in text or bool(sks & (CURRENCY | MONEY_WORDS | ITEM_WORDS))
+            or has_scale or possessive)
 
 
 # ---------------------------------------------------------------- import
@@ -217,11 +235,12 @@ def import_exports(exports: Path = EXPORTS, out: Path = OUT, pseudonyms: Path = 
     total = 0
     for f, msgs in parsed:
         chat = ps.chat(f.stem)
+        names = {m.sender for m in msgs}
         total += len(msgs)
         for m in msgs:
             if not is_money(m.text):
                 continue
-            text = ps.scrub(m.text)
+            text = ps.scrub(m.text, names)
             key = (chat, m.when.isoformat(), text)
             if text in seen:                    # forwarded / repeated messages
                 continue

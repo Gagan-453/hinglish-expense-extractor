@@ -74,3 +74,13 @@ def test_report_runs_and_stays_aggregate(tmp_path):
     assert "amount_parse_rate" in text
     assert "dinner" not in text and "bhej" not in text                # no message text on screen
     assert json.loads((tmp_path / "style.json").read_text())["n_messages"] == 3
+
+
+def test_names_only_scrubbed_within_their_own_chat(tmp_path):
+    exports = tmp_path / "whatsapp"
+    exports.mkdir()
+    (exports / "big_group.txt").write_text("12/11/26, 9:00 pm - Petrol Pump Deals: hello\n")
+    (exports / "friend.txt").write_text("12/11/26, 9:05 pm - Kabir: kal 500 ka petrol bharwaya\n")
+    out = tmp_path / "m.jsonl"
+    wa.import_exports(exports, out, tmp_path / "p.json")
+    assert "petrol" in out.read_text()        # a display name elsewhere must not erase real words
