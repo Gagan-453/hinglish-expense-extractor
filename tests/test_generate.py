@@ -48,3 +48,13 @@ def test_v1_adds_hard_negatives_and_stays_valid():
     assert 0.3 < neg / len(recs) < 0.5
     assert any(r["kind"].startswith("neg_") for r in recs)
     assert all(r["source"] == "template_v1" for r in recs)
+
+
+def test_v2_compound_items_are_one_item_covering_both_things():
+    from hinglish_expense.datagen.generate import generate
+    recs, _ = generate(400, 7, {}, "v2")
+    comp = [r for r in recs if "compound" in r["kind"]]
+    assert comp, "v2 should produce shared-amount items"
+    joiners = (" and ", " aur ", " + ", " & ", " ")
+    assert all(any(any(j in it["item"] for j in joiners) for it in r["gold"]["items"]) for r in comp)
+    assert any("qualified" in r["kind"] for r in recs)
