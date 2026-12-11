@@ -34,4 +34,7 @@ def get_extractor(name: str, records: list[dict] | None = None):
     if name == "rules":
         from .rules import RuleExtractor
         return RuleExtractor()
+    if name.startswith("llm:"):                 # e.g. llm:qwen2.5-14b (whatever llama-server is serving)
+        from .llm import LLMExtractor
+        return LLMExtractor(name)
     raise SystemExit(f"unknown extractor {name!r}")

@@ -75,6 +75,9 @@ organised. Updated as new concepts appear in later phases.
   generator match them, to reduce distribution shift.
 
 - **Anchoring bias**: people adjust too little from a suggestion they're shown.
+- **Pre-annotation (model-assisted labelling)**: a model drafts each label and a human confirms or fixes it. Much faster than labelling from scratch, but the labels lean towards the drafting model's answers (anchoring), so that model can't be fairly scored on them.
+- **Attention check**: a deliberately planted mistake, used to measure whether the reviewer is really checking or just pressing Enter. The catch rate estimates how many real draft errors slip through.
+- **Constrained decoding**: the model's output is restricted to tokens that keep it valid JSON of a given schema (llama-server turns the schema into a grammar). It guarantees the *shape* of the output, not that its content is right.
   Pre-filled labels would pull gold labels toward the suggesting model's errors.
 - **Regression test**: a test that checks something which used to work still
   works. Every human-confirmed resolver output becomes one (`label check`).

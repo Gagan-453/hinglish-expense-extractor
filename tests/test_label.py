@@ -105,3 +105,71 @@ def test_range_can_be_marked_correctly_unresolvable(tmp_path):
     rec = L.read_jsonl(out)[0]
     assert rec["expected_unresolved"] is True and rec["resolver_wrong"] is False
     assert rec["guidelines"] == "v0.2"
+
+
+# ---------------------------------------------------------------- review mode
+
+DRAFT = {"is_expense": True, "items": [
+    {"amount": "250", "item": "petrol", "category": "fuel", "date": "Kal", "split": None},
+    {"amount": "80", "item": "chai", "category": "food", "date": "Kal", "split": None}]}
+
+
+def review_setup(tmp_path, draft, msg=MSG):
+    raw, out = tmp_path / "raw.jsonl", tmp_path / "x_labeled.jsonl"
+    L.write_jsonl(raw, [msg])
+    L.write_jsonl(L.drafts_path(out), [{"id": msg["id"], "model": "m", "draft": draft}])
+    return raw, out
+
+
+def test_review_accept_with_enter(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "should_plant", lambda _: False)
+    raw, out = review_setup(tmp_path, DRAFT)
+    lab, _ = scripted([""])
+    assert L.run_labeling("wild", "a1", labeler=lab, paths=(raw, out), review=True) == 1
+    rec = L.read_jsonl(out)[0]
+    assert rec["gold"] == DRAFT and rec["drafted_by"] == "m" and rec["review"] == "accepted"
+    assert [r["date"] for r in rec["resolved"]] == ["2026-12-09", "2026-12-09"]
+
+
+def test_planted_error_missed_then_real_draft_saved(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "should_plant", lambda _: True)
+    raw, out = review_setup(tmp_path, DRAFT)
+    lab, log = scripted(["", ""])                          # misses the plant, then accepts the real draft
+    L.run_labeling("wild", "a1", labeler=lab, paths=(raw, out), review=True)
+    assert L.read_jsonl(out)[0]["gold"] == DRAFT           # the planted category is never saved
+    assert any("attention check" in line for line in log)
+    assert L.read_jsonl(tmp_path / "x_labeled_attention.jsonl") == [{"id": MSG["id"], "caught": False}]
+
+
+def test_planted_error_caught(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "should_plant", lambda _: True)
+    raw, out = review_setup(tmp_path, DRAFT)
+    lab, _ = scripted(["f", ""])
+    L.run_labeling("wild", "a1", labeler=lab, paths=(raw, out), review=True)
+    assert L.read_jsonl(out)[0]["gold"] == DRAFT
+    assert L.read_jsonl(tmp_path / "x_labeled_attention.jsonl")[0]["caught"] is True
+
+
+def test_planted_changes_exactly_one_category():
+    ex = L.Extraction.model_validate(DRAFT)
+    p = L.planted(ex, "any-id")
+    diffs = [(a, b) for a, b in zip(ex.items, p.items) if a != b]
+    assert len(diffs) == 1 and diffs[0][0].category != diffs[0][1].category
+
+
+def test_fix_and_ungrounded_draft_fall_back_to_hand_labelling(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "should_plant", lambda _: False)
+    hand = ["y", "250", "#4", "fuel", "Kal", "", "", "a"]
+    raw, out = review_setup(tmp_path, DRAFT)
+    lab, _ = scripted(["f"] + hand)
+    L.run_labeling("wild", "a1", labeler=lab, paths=(raw, out), review=True)
+    rec = L.read_jsonl(out)[0]
+    assert rec["review"] == "fixed" and len(rec["gold"]["items"]) == 1
+
+    bad = {"is_expense": True, "items": [dict(DRAFT["items"][0], item="diesel")]}   # not in the message
+    raw, out = review_setup(tmp_path, bad)
+    out.unlink()
+    lab, log = scripted(hand)
+    L.run_labeling("wild", "a1", labeler=lab, paths=(raw, out), review=True)
+    assert any("no usable draft" in line for line in log)
+    assert L.read_jsonl(out)[0]["review"] == "fixed"

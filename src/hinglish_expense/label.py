@@ -6,7 +6,12 @@
     uv run python -m hinglish_expense.label check           # re-validate labels vs current resolver
 
 Design notes:
-* No pre-filled suggestions: the annotator types every span (avoids anchoring bias).
+* Two modes. ``label``: the annotator types every span (no anchoring bias).
+  ``--review``: a local LLM has drafted each label (baselines/llm.py) and the
+  annotator only confirms or fixes it: ~5x faster, at the cost of anchoring
+  bias (D23). To measure attention, about 1 in 8 drafts has a deliberately
+  planted wrong category; catches and misses are logged. The drafting model is
+  recorded in ``drafted_by`` and must not be ranked on labels it drafted.
 * Spans are grounding-checked as typed; "#2-3" selects words 2..3 of the message.
 * After labelling, the resolver's output is shown for confirmation. If the
   resolver is wrong, the correct values are recorded and the record is marked
@@ -211,14 +216,7 @@ class Labeler:
                 self._out(f"  ₹{e['amount']} (my share ₹{e['my_share']})  {e['item']}  "
                           f"[{e['category']}]  {e['date']}  {' '.join(e['flags'])}")
 
-            out = {"id": rec["id"], "text": text, "ref_date": rec["ref_date"],
-                   "gold": ex.model_dump(mode="json"), "resolved": resolved,
-                   "resolver_wrong": bool(res.failed), "unsure": False, "note": "",
-                   "annotator": annotator, "guidelines": GUIDELINES_VERSION,
-                   "labeled_at": dt.datetime.now().isoformat(timespec="seconds")}
-            for k in ("contributor", "scenario_id", "tags", "chat", "sender"):
-                if k in rec:
-                    out[k] = rec[k]
+            out = make_record(rec, ex, resolved, res, annotator)
 
             while True:
                 menu = "[a]ccept  [u]nsure  [r]esolver wrong  [e]dit again  [n]ote"
@@ -251,6 +249,75 @@ class Labeler:
                 if ans == "e":
                     break
 
+    def review(self, rec: dict, annotator: str, draft: dict | None, model: str, plant: bool,
+               checks: list[dict]) -> dict | None:
+        """Confirm or fix a model-drafted label. Falls back to hand labelling if the draft is unusable."""
+        text, ref = rec["text"], dt.date.fromisoformat(rec["ref_date"])
+        ex = _usable(draft, text)
+        if ex is None:
+            self._out("\n" + "=" * 70 + "\n(no usable draft for this one: label it by hand)")
+            return self._by_hand(rec, annotator, model)
+        shown = planted(ex, rec["id"]) if plant else ex
+        while True:
+            res = resolve(shown, ref)
+            resolved = resolved_rows(shown, res)
+            self._out("\n" + "=" * 70)
+            self._out(f"[{rec['id']}]  written on {ref:%a %d %b %Y}")
+            self._out(text)
+            self._out("\ndraft:")
+            if not shown.is_expense:
+                self._out("  NOT an expense")
+            for n, (it, e) in enumerate(zip(shown.items, resolved), 1):
+                amt = f"₹{e['amount']}" if e["amount"] is not None else "₹??"
+                share = f" (my share ₹{e['my_share']})" if it.split else ""
+                self._out(f"  {n}. {amt}{share}  {it.item}  [{it.category.value}]  {e['date'] or ''}  "
+                          f"{' '.join(e['flags'])}")
+                spans = f"amount {it.amount!r}" + (f"  date {it.date!r}" if it.date else "  no date")
+                if it.split:
+                    spans += f"  split {it.split.people!r} ({'incl.' if it.split.includes_me else 'excl.'} writer)"
+                self._out(f"     {spans}")
+            menu = "[Enter] correct  [f]ix  [u]nsure  [s]kip"
+            if res.failed:
+                menu = "an amount can't be computed:  [f]ix  [x] correct as is (e.g. a range)  [u]nsure  [s]kip"
+            ans = self.ask(menu + ": ").lower()
+            is_plant = shown is not ex
+            if ans == "s":
+                return None
+            if is_plant and ans == "u":                   # never save a planted category
+                self._out("  (that draft had a planted wrong category; here is the real one)")
+                shown = ex
+                continue
+            if is_plant and ans in {"", "x"}:
+                checks.append({"id": rec["id"], "caught": False})
+                bad = next(i for i, (a, b) in enumerate(zip(shown.items, ex.items)) if a != b)
+                self._out(f"  !! attention check: item {bad + 1}'s category was planted wrong "
+                          f"({shown.items[bad].category.value}). Here is the real draft:")
+                shown = ex
+                continue
+            if is_plant and ans == "f":
+                checks.append({"id": rec["id"], "caught": True})
+                self._out("  ✓ well spotted: that category was a planted error. Here is the real draft:")
+                shown = ex
+                continue
+            if ans == "f":
+                return self._by_hand(rec, annotator, model)
+            out = make_record(rec, shown, resolved, res, annotator)
+            out.update(drafted_by=model, review="accepted")
+            if ans == "x" and res.failed:
+                out.update(expected_unresolved=True, resolver_wrong=False)
+                return out
+            if ans == "u":
+                out.update(unsure=True, note=self.ask("  why unsure? "))
+                return out
+            if ans == "" and not res.failed:
+                return out
+
+    def _by_hand(self, rec: dict, annotator: str, model: str) -> dict | None:
+        out = self.label(rec, annotator)
+        if out is not None:
+            out.update(drafted_by=model, review="fixed")
+        return out
+
     def correct(self, resolved: list[dict]) -> list[dict]:
         """Let the annotator type the right amount / share / date for each item."""
         fixed = []
@@ -263,6 +330,57 @@ class Labeler:
             e["flags"] = []
             fixed.append(e)
         return fixed
+
+
+def make_record(rec: dict, ex: Extraction, resolved: list[dict], res, annotator: str) -> dict:
+    out = {"id": rec["id"], "text": rec["text"], "ref_date": rec["ref_date"],
+           "gold": ex.model_dump(mode="json"), "resolved": resolved,
+           "resolver_wrong": bool(res.failed), "unsure": False, "note": "",
+           "annotator": annotator, "guidelines": GUIDELINES_VERSION,
+           "labeled_at": dt.datetime.now().isoformat(timespec="seconds")}
+    for k in ("contributor", "scenario_id", "tags", "chat", "sender"):
+        if k in rec:
+            out[k] = rec[k]
+    return out
+
+
+def _usable(draft: dict | None, text: str) -> Extraction | None:
+    """A draft is usable if it is a valid Extraction whose spans are all in the message."""
+    if draft is None:
+        return None
+    try:
+        ex = Extraction.model_validate(draft)
+    except ValueError:
+        return None
+    for it in ex.items:
+        for span in (it.amount, it.item, it.date, it.split.people if it.split else None):
+            if span is not None and not is_grounded(span, text):
+                return None
+    return ex if (ex.items or not ex.is_expense) else None
+
+
+PLANT_RATE = 1 / 8
+PLANT_SALT = "hinglish-plant-v1"
+
+
+def _h(record_id: str, salt: str) -> float:
+    return int(hashlib.sha256(f"{salt}:{record_id}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+
+
+def should_plant(record_id: str) -> bool:
+    return _h(record_id, PLANT_SALT) < PLANT_RATE
+
+
+def planted(ex: Extraction, record_id: str) -> Extraction:
+    """A copy of ``ex`` with one item's category deliberately wrong (unchanged if there is no item)."""
+    if not ex.items:
+        return ex
+    i = int(_h(record_id, PLANT_SALT + "-item") * len(ex.items))
+    others = [c for c in CATS if c not in (ex.items[i].category, Category.OTHER)]
+    wrong = others[int(_h(record_id, PLANT_SALT + "-cat") * len(others))]
+    items = list(ex.items)
+    items[i] = items[i].model_copy(update={"category": wrong})
+    return ex.model_copy(update={"items": items})
 
 
 def resolved_rows(ex: Extraction, res) -> list[dict]:
@@ -279,9 +397,21 @@ def resolved_rows(ex: Extraction, res) -> list[dict]:
     return rows
 
 
+def drafts_path(labeled: Path) -> Path:
+    return labeled.with_name(labeled.stem.replace("_labeled", "") + "_drafts.jsonl")
+
+
 def run_labeling(source: str, annotator: str, only_id: str | None = None,
-                 labeler: Labeler | None = None, paths: tuple[Path, Path] | None = None) -> int:
+                 labeler: Labeler | None = None, paths: tuple[Path, Path] | None = None,
+                 review: bool = False) -> int:
     raw_path, out_path = paths or SOURCES[source]
+    drafts: dict[str, dict] = {}
+    if review:
+        dp = drafts_path(out_path)
+        if not dp.exists():
+            raise SystemExit(f"no drafts at {dp}: run  python -m hinglish_expense.baselines.llm draft --source {source}")
+        drafts = {r["id"]: r for r in read_jsonl(dp)}
+    checks: list[dict] = []
     lab = labeler or Labeler()
     done = {r["id"] for r in read_jsonl(out_path)}
     raw = read_jsonl(raw_path)
@@ -290,12 +420,24 @@ def run_labeling(source: str, annotator: str, only_id: str | None = None,
     n = 0
     try:
         for rec in todo:
-            out = lab.label(rec, annotator)
+            if review and rec["id"] in drafts:
+                d = drafts[rec["id"]]
+                out = lab.review(rec, annotator, d["draft"], d["model"], should_plant(rec["id"]), checks)
+            else:
+                out = lab.label(rec, annotator)
             if out is not None:
                 upsert(out_path, out)
                 n += 1
     except (Quit, EOFError, KeyboardInterrupt):
         lab._out("\nstopped; progress saved.")
+    if checks:
+        cp = out_path.with_name(out_path.stem + "_attention.jsonl")
+        with cp.open("a") as f:
+            for c in checks:
+                f.write(json.dumps(c) + "\n")
+        allc = read_jsonl(cp)
+        lab._out(f"attention checks: caught {sum(c['caught'] for c in checks)}/{len(checks)} this session, "
+                 f"{sum(c['caught'] for c in allc)}/{len(allc)} overall")
     return n
 
 
@@ -344,9 +486,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--source", default="human", choices=list(SOURCES))
     p.add_argument("--annotator", default="a1")
     p.add_argument("--id", help="(re)label a single message id")
+    p.add_argument("--review", action="store_true", help="confirm/fix LLM-drafted labels instead of typing them")
     a = p.parse_args(argv)
     if a.cmd == "label":
-        n = run_labeling(a.source, a.annotator, a.id)
+        n = run_labeling(a.source, a.annotator, a.id, review=a.review)
         print(f"labelled {n} message(s) -> {SOURCES[a.source][1].relative_to(ROOT)}")
     elif a.cmd == "split":
         if a.source != "human":
