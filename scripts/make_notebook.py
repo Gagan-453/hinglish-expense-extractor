@@ -84,13 +84,21 @@ print(render_prompt(train_rows[0]["messages"]) + train_rows[0]["messages"][2]["c
 ("md", """## 6. Train
 Watch `loss` (training) and `eval_loss` (held-out synthetic): both should fall. If `eval_loss`
 starts rising while `loss` keeps falling, the model is overfitting (memorising)."""),
-("code", """from transformers import Trainer, TrainingArguments, DataCollatorForSeq2Seq
-args = TrainingArguments(
-    output_dir="out", num_train_epochs=EPOCHS, learning_rate=LR, lr_scheduler_type="cosine", warmup_ratio=0.03,
+("code", """import inspect, math
+from transformers import Trainer, TrainingArguments, DataCollatorForSeq2Seq
+steps = math.ceil(len(train_ds) / (BATCH * GRAD_ACCUM)) * EPOCHS
+wanted = dict(
+    output_dir="out", num_train_epochs=EPOCHS, learning_rate=LR, lr_scheduler_type="cosine",
+    warmup_steps=max(1, int(0.03 * steps)),
     per_device_train_batch_size=BATCH, per_device_eval_batch_size=BATCH, gradient_accumulation_steps=GRAD_ACCUM,
     fp16=(dtype == torch.float16), bf16=(dtype == torch.bfloat16), logging_steps=20,
     eval_strategy="steps", eval_steps=100, save_strategy="no", report_to="none", seed=SEED,
     group_by_length=True, remove_unused_columns=False)
+# transformers renames/removes arguments between versions: keep only the ones this version knows
+ok = set(inspect.signature(TrainingArguments.__init__).parameters)
+print("skipped (not in this version):", [k for k in wanted if k not in ok])
+args = TrainingArguments(**{k: v for k, v in wanted.items() if k in ok})
+print("total steps:", steps, "warmup:", args.warmup_steps)
 trainer = Trainer(model=model, args=args, train_dataset=train_ds, eval_dataset=val_ds,
                   data_collator=DataCollatorForSeq2Seq(tok, padding=True, label_pad_token_id=-100))
 trainer.train()"""),
