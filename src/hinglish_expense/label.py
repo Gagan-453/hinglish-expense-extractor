@@ -41,6 +41,8 @@ GUIDELINES_VERSION = "v0.2"
 SOURCES = {
     "human": (ROOT / "data/human/raw/messages.jsonl", ROOT / "data/human/labeled.jsonl"),
     "wild": (ROOT / "data/private/money_messages.jsonl", ROOT / "data/private/wild_labeled.jsonl"),
+    # found public messages (tweets): a second real test set, spans only (no send date). D21.
+    "found": (ROOT / "data/external/derived/found_pool.jsonl", ROOT / "data/external/derived/found_labeled.jsonl"),
 }
 DEV_FRACTION = 1 / 3
 SPLIT_SALT = "hinglish-split-v1"   # changing this would reshuffle dev/test: never do it
