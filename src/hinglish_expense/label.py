@@ -170,11 +170,15 @@ class Labeler:
         prev_date: str | None = None
         while True:
             n = len(items) + 1
-            self._out(f"-- item {n} (enter on amount = done)" if items else f"-- item {n}")
-            amount = self.span(text, "  amount span: ", optional=bool(items))
+            self._out(f"-- item {n} (enter on amount = done)" if items
+                      else f"-- item {n} (enter on amount = an expense, but no amount given)")
+            amount = self.span(text, "  amount span: ", optional=True)
             if amount is None:
                 break
-            item = self.span(text, "  item span: ")
+            item = self.span(text, "  item span (enter = nothing says what it was for): ", optional=True)
+            if item is None:
+                self._out("  no item: this amount is not recorded (guidelines §3)")
+                continue
             cat = self.category(item)
             hint = f" (enter = none, ^ = {prev_date!r})" if prev_date else " (enter = none)"
             while True:
@@ -212,6 +216,8 @@ class Labeler:
             self._out("\nresolver output:")
             if not ex.is_expense:
                 self._out("  (not an expense)")
+            elif not ex.items:
+                self._out("  (an expense, but nothing says what for: nothing recorded)")
             for e in resolved:
                 self._out(f"  ₹{e['amount']} (my share ₹{e['my_share']})  {e['item']}  "
                           f"[{e['category']}]  {e['date']}  {' '.join(e['flags'])}")
@@ -267,6 +273,8 @@ class Labeler:
             self._out("\ndraft:")
             if not shown.is_expense:
                 self._out("  NOT an expense")
+            elif not shown.items:
+                self._out("  an expense, but nothing says what it was for (nothing recorded)")
             for n, (it, e) in enumerate(zip(shown.items, resolved), 1):
                 amt = f"₹{e['amount']}" if e["amount"] is not None else "₹??"
                 share = f" (my share ₹{e['my_share']})" if it.split else ""
@@ -356,7 +364,7 @@ def _usable(draft: dict | None, text: str) -> Extraction | None:
         for span in (it.amount, it.item, it.date, it.split.people if it.split else None):
             if span is not None and not is_grounded(span, text):
                 return None
-    return ex if (ex.items or not ex.is_expense) else None
+    return ex
 
 
 PLANT_RATE = 1 / 8

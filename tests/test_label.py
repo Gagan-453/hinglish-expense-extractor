@@ -173,3 +173,12 @@ def test_fix_and_ungrounded_draft_fall_back_to_hand_labelling(tmp_path, monkeypa
     L.run_labeling("wild", "a1", labeler=lab, paths=(raw, out), review=True)
     assert any("no usable draft" in line for line in log)
     assert L.read_jsonl(out)[0]["review"] == "fixed"
+
+
+def test_expense_without_item(tmp_path):
+    msg = dict(MSG, id="x1", text="kal 500 gaye yaar")
+    raw, out = tmp_path / "raw.jsonl", tmp_path / "labeled.jsonl"
+    L.write_jsonl(raw, [msg])
+    lab, _ = scripted(["y", "500", "", "", "a"])     # amount, no item -> dropped; done; accept
+    L.run_labeling("human", "a1", labeler=lab, paths=(raw, out))
+    assert L.read_jsonl(out)[0]["gold"] == {"is_expense": True, "items": []}
