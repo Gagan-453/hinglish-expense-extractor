@@ -118,7 +118,8 @@ Goal: know the floor and the ceiling before training anything.
 - Error analysis on dev; one final run on test.
 
 ### Phase 5 — Serving
-- Merge the LoRA adapter, convert to GGUF, quantise (Q8/Q4), serve with llama.cpp on CPU.
+- [x] Merge the LoRA adapter, convert to GGUF, quantise (Q8/Q4), serve with llama.cpp on CPU.
+- [x] Quantisation loss: none measurable (Llama-3B+LoRA Q4 0.82 = Q8 0.82). CPU-only (4 threads) p50 419 ms.
 - Measure the accuracy lost to quantisation, p50/p95 latency, and cost per 1k messages.
 - Deploy on a free tier (e.g. a Hugging Face Space on CPU).
 

@@ -25,6 +25,18 @@ aggregate numbers are reported.
 with nothing else running (`scripts/bench_latency.sh`). Qwen2.5-14B is not listed: it drafted the
 real labels, so scoring it there would be marking its own homework (D23).
 
+## Serving checks (Llama-3.2-3B + LoRA)
+
+| variant | exact match | is it an expense? | p50 | p95 | file size |
+|---|---|---|---|---|---|
+| Q8_0, laptop GPU | 0.82 | 0.89 | 354 ms | 1.6 s | 3.4 GB |
+| Q4_0, laptop GPU | 0.82 | 0.88 | 245 ms | 1.0 s | 2.0 GB |
+| Q4_0, CPU only (4 threads) | 0.82 | 0.88 | 419 ms | 2.5 s | 2.0 GB |
+
+4-bit quantisation costs nothing measurable here (Q4 and Q8 differ on one message each way), and
+the CPU-only speed is usable for a chat app. A free 2-vCPU cloud host will be slower than these 4
+laptop cores; that is the next thing to measure (phase 5).
+
 ## Paired comparisons (same 89 messages, bootstrap of the difference)
 
 | A vs B | A − B exact match | 95% CI | verdict |

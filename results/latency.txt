@@ -22,3 +22,14 @@ llama3.2-3b-v2+ft   latency_p95_ms           1002.1509
 llama3.1-8b   exact_match              0.7978   95% CI [0.7079, 0.8764]
 llama3.1-8b   latency_p50_ms           624.2271
 llama3.1-8b   latency_p95_ms           2847.3257
+# quantisation and CPU-only (-ngl 0, 4P+6E cores)
+llama3.2-3b-v2-q8+ft   exact_match              0.8202   95% CI [0.7303, 0.8876]
+llama3.2-3b-v2-q8+ft   is_expense_acc           0.8876   95% CI [0.809, 0.9438]
+llama3.2-3b-v2-q8+ft   field_item               0.7826
+llama3.2-3b-v2-q8+ft   latency_p50_ms           354.3339
+llama3.2-3b-v2-q8+ft   latency_p95_ms           1567.4929
+llama3.2-3b-v2-cpu+ft   exact_match              0.8202   95% CI [0.7416, 0.8989]
+llama3.2-3b-v2-cpu+ft   is_expense_acc           0.8764   95% CI [0.7978, 0.9438]
+llama3.2-3b-v2-cpu+ft   field_item               0.8261
+llama3.2-3b-v2-cpu+ft   latency_p50_ms           418.5738
+llama3.2-3b-v2-cpu+ft   latency_p95_ms           2537.2764
