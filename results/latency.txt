@@ -1,0 +1,24 @@
+# latency on data/private/wild_labeled.jsonl, 2026-12-12 05:06:46, Apple M5
+rules   latency_p50_ms           0.0446
+rules   latency_p95_ms           0.2049
+qwen3-1.7b+rec   exact_match              0.5169   95% CI [0.4045, 0.618]
+qwen3-1.7b+rec   latency_p50_ms           607.4545
+qwen3-1.7b+rec   latency_p95_ms           1295.0658
+qwen3-1.7b+ft   exact_match              0.7416   95% CI [0.6517, 0.8315]
+qwen3-1.7b+ft   latency_p50_ms           221.8512
+qwen3-1.7b+ft   latency_p95_ms           1276.8288
+qwen3-1.7b-v1mlx+ft   exact_match              0.7528   95% CI [0.6629, 0.8427]
+qwen3-1.7b-v1mlx+ft   latency_p50_ms           200.548
+qwen3-1.7b-v1mlx+ft   latency_p95_ms           953.5232
+qwen3-1.7b-v2+ft   exact_match              0.7528   95% CI [0.6517, 0.8315]
+qwen3-1.7b-v2+ft   latency_p50_ms           204.8188
+qwen3-1.7b-v2+ft   latency_p95_ms           913.9683
+llama3.2-3b   exact_match              0.5618   95% CI [0.4607, 0.6742]
+llama3.2-3b   latency_p50_ms           479.3948
+llama3.2-3b   latency_p95_ms           1423.6708
+llama3.2-3b-v2+ft   exact_match              0.8202   95% CI [0.7416, 0.8989]
+llama3.2-3b-v2+ft   latency_p50_ms           244.5727
+llama3.2-3b-v2+ft   latency_p95_ms           1002.1509
+llama3.1-8b   exact_match              0.7978   95% CI [0.7079, 0.8764]
+llama3.1-8b   latency_p50_ms           624.2271
+llama3.1-8b   latency_p95_ms           2847.3257
