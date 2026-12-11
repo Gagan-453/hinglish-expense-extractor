@@ -165,6 +165,13 @@ organised. Updated as new concepts appear in later phases.
 - **Error analysis**: reading the failures and grouping them into categories
   ("misses number words", "wrong date scope"). This tells us what to fix next.
 - **Latency p50 / p95**: the time per request that 50% / 95% of requests stay under.
+- **Confound**: two things changed at once, so you can't tell which one caused the result. Our
+  v1 model was trained on Colab and v2 with MLX, so "v2 vs v1" mixed *data* with *training tool*.
+- **Replication / replica run**: re-running one setting with only one thing changed to remove a
+  confound. We retrained v1 with MLX: it scored 0.75 vs Colab's 0.74, so the tool doesn't matter
+  and any v1 → v2 difference is about the data.
+- **Clean benchmark**: timing models one at a time with nothing else using the GPU, after a few
+  warm-up calls. Timings taken while other jobs run are not comparable.
 
 ---
 
@@ -187,9 +194,10 @@ src/hinglish_expense/
 │                      llm_filter.py (stage 2), noise.py (noise model)
 ├── datagen/         ← synthetic data: lexicon.py, generate.py
 ├── label.py         ← interactive labelling, dev/test split, label consistency check
-├── baselines/       ← rules.py (regex + lexicons), oracle/nothing sanity checks; prompted LLMs next
-├── eval/            ← (phase 2) matching, metrics, reports
-└── datagen/         ← (phase 3) synthetic data
+├── baselines/       ← rules.py (regex + lexicons), llm.py (prompted / fine-tuned via llama-server), oracle/nothing
+├── eval/            ← matching, metrics, run, leaderboard, compare (paired bootstrap), review pages
+├── datagen/llm_write.py ← label-first LLM-written training messages
+└── train/prepare.py ← SFT files + leakage check
 tests/               ← pytest unit tests for everything deterministic
 ```
 

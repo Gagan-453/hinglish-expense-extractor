@@ -106,6 +106,13 @@ Goal: know the floor and the ceiling before training anything.
   (11 false alarms vs 10); main gap is item spans (0.57 vs 0.74): real items are often multi-word or
   several things under one amount, which v1 data barely had → data v2 (D26).
 - [x] Same recipe locally with MLX on Apple Silicon (`scripts/train_mlx.sh`, D28).
+- [x] Data v2 (compound/qualified items). Qwen3-1.7B (MLX): real 0.75; item spans 0.57 → 0.78.
+  An MLX replica of v1 also scores 0.75 (Colab 0.74): the trainer is not a confound, and v2's item
+  gains were offset by losses elsewhere on Qwen (exact match unchanged).
+- [x] Clean latency benchmark (`scripts/bench_latency.sh`, `results/latency.txt`).
+- [x] Llama-3.2-3B on data v2 (MLX, Q4_0): real **0.82** (CI 0.74–0.90) vs 0.56 prompted (paired +0.26,
+  CI +0.15–+0.38) and 0.80 for the prompted 8B (paired +0.02, CI −0.08–+0.12: on par at 3/8 the size).
+  Picked as the model to serve (D29). Results write-up: `docs/results.md`.
 - Pick the base model using the phase-2 few-shot results.
 - Ablations: training-set size, model size, template vs LLM-generated data mix, constrained decoding on/off.
 - Error analysis on dev; one final run on test.
@@ -155,6 +162,7 @@ Goal: know the floor and the ceiling before training anything.
 | D26 | Data v2 adds multi-word items and several things under one amount (one item, span covering all, guidelines §2); a compound's category is its pricier part | The v1 fine-tuned model's main real-data error was cutting multi-word items short or splitting a shared amount into two items. "Pricier part" is a mechanical stand-in for "main part of the spend". |
 | D27 | Synthetic scores no longer guide decisions; only the real set does | The fine-tuned model scores 0.998 on unseen synthetic data but 0.74 on real messages: the synthetic set is saturated and measures only how well a model fits our generators. |
 | D28 | Local fine-tuning with MLX uses the notebook's recipe exactly (rank 16, alpha 32, all linear layers, 2 epochs, lr 2e-4 cosine, effective batch 16, prompt masked); the GGUF is quantised like the baseline file | Lets runs happen without Colab, and keeps "fine-tuned vs not" a comparison of training only, not of quantisation. |
+| D29 | Serve Llama-3.2-3B + LoRA (data v2, Q4_0) | Best real-set score (0.82), on par with the prompted 8B at ~2.5× lower p50 latency (245 vs 624 ms, clean benchmark); 1.7B is not significantly worse (+0.07, CI −0.01–+0.15) and stays the fallback if a CPU-only host is too slow. |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 
