@@ -69,12 +69,21 @@ def messages(text: str, shots: int = len(EXAMPLES)) -> list[dict]:
     return msgs + [{"role": "user", "content": text}]
 
 
+# Qwen3's documented settings for non-thinking mode (its model card warns against greedy
+# decoding, which makes it loop). Needs llama-server --jinja so the chat template sees the flag.
+# A fixed seed keeps the sampled runs repeatable.
+QWEN3_RECOMMENDED = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0, "presence_penalty": 1.5,
+                     "seed": 0, "chat_template_kwargs": {"enable_thinking": False}}
+
+
 class LLMExtractor:
     def __init__(self, name: str = "llm", url: str = URL, shots: int = len(EXAMPLES), timeout: int = 300):
         self.name, self.url, self.shots, self.timeout = name, url, shots, timeout
+        # "llm:qwen3-1.7b+rec" -> the model vendor's recommended sampling instead of greedy
+        self.sampling = QWEN3_RECOMMENDED if name.endswith("+rec") else {"temperature": 0}
 
     def raw(self, text: str) -> str:
-        body = {"messages": messages(text, self.shots), "temperature": 0, "max_tokens": 600,
+        body = {"messages": messages(text, self.shots), **self.sampling, "max_tokens": 600,
                 "response_format": {"type": "json_schema", "json_schema": {"name": "extraction", "schema": SCHEMA}}}
         req = urllib.request.Request(f"{self.url}/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})

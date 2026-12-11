@@ -87,8 +87,8 @@ Goal: know the floor and the ceiling before training anything.
 - [x] Matching predicted records to gold records; metrics with bootstrap confidence intervals.
 - Baselines, all behind the same `Extractor` interface:
   1. [x] Rule-based (regex + lexicons). Synthetic: 0.943 exact match on seed 1 (held out), 0.978 on seed 2 (tuned on).
-  2. Small open models, few-shot prompted, run locally (candidates for fine-tuning).
-  3. Large model: a free-tier API model + a larger open model run locally (~14B, quantised).
+  2. [x] Small open models, few-shot prompted, run locally (candidates for fine-tuning). Real set (n=89): best small is Llama-3.2-3B 0.56, Qwen3-1.7B 0.52; 1B models 0.13–0.25.
+  3. [x] Large model, local: Llama-3.1-8B 0.80 on the real set; Qwen2.5-14B 0.80 on synthetic (not ranked on real: it drafted those labels, D23). Free-tier API model: still open.
 - Leaderboard (`results/leaderboard.md`).
 - **Error analysis on dev** → list of phenomena the training data must cover.
 
@@ -144,6 +144,7 @@ Goal: know the floor and the ceiling before training anything.
 | D21 | Found public text can be a test set; generated text never can | Real, unprompted human writing tests generalisation; generated text shares the training data's assumptions. |
 | D22 | Rule baseline tuned on synthetic seed 2 only; seed 1 is its held-out check | Tuning on what you score inflates the score (0.978 vs 0.943). Rules share the generator's lexicon, so synthetic scores flatter them; real data is the fair test. |
 | D23 | Real messages may be labelled by reviewing local-LLM drafts (`label --review`) | Typing every span was too slow to get done. Trade-off: anchoring bias. Mitigations: ~1 in 8 drafts carries a planted wrong category (attention check, logged); every record stores `drafted_by`; the drafting model (Qwen2.5-14B) is not ranked on sets it drafted; the README states labels are model-drafted, human-verified. Drafting runs locally, so D14 holds. |
+| D24 | Prompted baselines use greedy decoding, except a vendor-recommended variant (`+rec`) where the vendor says greedy breaks the model | Greedy is repeatable and is the default. Qwen3 loops under greedy (37% valid output, 10x slower); with its documented settings it is 100% valid. Both are reported so the comparison stays honest. |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 
