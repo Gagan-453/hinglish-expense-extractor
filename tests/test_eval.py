@@ -59,3 +59,13 @@ def test_bootstrap_interval_contains_point_estimate():
     scores = [score_example(REC, None)] * 30 + [score_example(REC, Extraction.model_validate(REC["gold"]))] * 70
     ci = bootstrap(scores, n_boot=300)
     assert ci["exact_match"][0] < 0.7 < ci["exact_match"][1]
+
+
+def test_paired_bootstrap_detects_consistent_gain():
+    from hinglish_expense.eval.compare import paired
+    a = [1] * 60 + [0] * 40
+    b = [1] * 40 + [0] * 60                 # A right on 20 extra messages, never worse
+    r = paired(a, b)
+    assert r["diff"] == 0.2 and r["ci95"][0] > 0 and r["only_a"] == 20 and r["only_b"] == 0
+    same = paired(a, a)
+    assert same["diff"] == 0 and same["ci95"] == (0.0, 0.0)
