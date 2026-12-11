@@ -77,6 +77,8 @@ organised. Updated as new concepts appear in later phases.
 - **Anchoring bias**: people adjust too little from a suggestion they're shown.
 - **Pre-annotation (model-assisted labelling)**: a model drafts each label and a human confirms or fixes it. Much faster than labelling from scratch, but the labels lean towards the drafting model's answers (anchoring), so that model can't be fairly scored on them.
 - **Attention check**: a deliberately planted mistake, used to measure whether the reviewer is really checking or just pressing Enter. The catch rate estimates how many real draft errors slip through.
+- **Hard negative**: an example that looks like a positive but isn't, e.g. "Rahul ne 500 ka pizza liya" (an amount and an item, but the writer didn't pay). Models learn the boundary from these, not from easy negatives like "good morning".
+- **Label-first generation**: pick the answer, then have a model write text for it, then verify the text matches. The label is never the model's opinion, so it's correct by construction.
 - **Constrained decoding**: the model's output is restricted to tokens that keep it valid JSON of a given schema (llama-server turns the schema into a grammar). It guarantees the *shape* of the output, not that its content is right.
   Pre-filled labels would pull gold labels toward the suggesting model's errors.
 - **Regression test**: a test that checks something which used to work still

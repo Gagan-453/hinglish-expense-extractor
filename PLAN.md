@@ -94,7 +94,8 @@ Goal: know the floor and the ceiling before training anything.
 
 ### Phase 3 — Synthetic training data
 - Template generator using lexicons (labels correct by construction).
-- LLM-written messages using a local model or a free tier, kept only if they pass validation (grounding + resolvable).
+- [x] Template v1: hard negatives (requests, prices, plans, others paying, loans, received), English clauses.
+- [x] LLM-written messages using a local model, kept only if they pass validation (grounding + resolvable + no extra amounts/dates).
 - Leakage check against the human test set (n-gram overlap).
 - Dataset card.
 
@@ -145,6 +146,7 @@ Goal: know the floor and the ceiling before training anything.
 | D22 | Rule baseline tuned on synthetic seed 2 only; seed 1 is its held-out check | Tuning on what you score inflates the score (0.978 vs 0.943). Rules share the generator's lexicon, so synthetic scores flatter them; real data is the fair test. |
 | D23 | Real messages may be labelled by reviewing local-LLM drafts (`label --review`) | Typing every span was too slow to get done. Trade-off: anchoring bias. Mitigations: ~1 in 8 drafts carries a planted wrong category (attention check, logged); every record stores `drafted_by`; the drafting model (Qwen2.5-14B) is not ranked on sets it drafted; the README states labels are model-drafted, human-verified. Drafting runs locally, so D14 holds. |
 | D24 | Prompted baselines use greedy decoding, except a vendor-recommended variant (`+rec`) where the vendor says greedy breaks the model | Greedy is repeatable and is the default. Qwen3 loops under greedy (37% valid output, 10x slower); with its documented settings it is 100% valid. Both are reported so the comparison stays honest. |
+| D25 | Training data v1: template v1 (40% non-expenses, mostly hard ones) + LLM-written messages (Qwen2.5-14B) whose labels are fixed before the text is written | Every baseline failed mainly on "is it an expense?". The writer only phrases a pre-chosen answer; code checks spans, extra amounts/dates and resolved values, and a second model call screens non-expenses. Prompts hold no real messages (D14, D21). |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 
