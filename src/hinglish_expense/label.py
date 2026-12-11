@@ -405,6 +405,54 @@ def resolved_rows(ex: Extraction, res) -> list[dict]:
     return rows
 
 
+def run_recheck(source: str, annotator: str, labeler: Labeler | None = None,
+                paths: tuple[Path, Path] | None = None) -> int:
+    """Second, careful pass over saved labels that record an expense (the error-prone ones)."""
+    raw_path, out_path = paths or SOURCES[source]
+    lab = labeler or Labeler()
+    todo = [r for r in read_jsonl(out_path)
+            if r["gold"]["is_expense"] and not r["unsure"] and not r.get("rechecked")]
+    lab._out(f"{len(todo)} expense labels to re-check. Check every field. Type q to stop.")
+    n = 0
+    try:
+        for rec in todo:
+            ex = Extraction.model_validate(rec["gold"])
+            lab._out("\n" + "=" * 70)
+            lab._out(f"[{rec['id']}]  written on {dt.date.fromisoformat(rec['ref_date']):%a %d %b %Y}")
+            lab._out(rec["text"])
+            lab._out("\nsaved label:")
+            if not ex.items:
+                lab._out("  an expense, but nothing says what it was for (nothing recorded)")
+            for i, (it, e) in enumerate(zip(ex.items, rec["resolved"]), 1):
+                share = f" (my share ₹{e['my_share']})" if it.split else ""
+                split = (f"  split {it.split.people!r} ({'incl.' if it.split.includes_me else 'excl.'} writer)"
+                         if it.split else "  not split")
+                lab._out(f"  {i}. ₹{e['amount']}{share}  {it.item}  [{it.category.value}]  {e['date']}")
+                lab._out(f"     amount {it.amount!r}  date {it.date!r}{split}")
+            while True:
+                ans = lab.ask("[Enter] still correct  [f]ix  [u]nsure  [n]ot an expense: ").lower()
+                if ans in {"", "f", "u", "n"}:
+                    break
+            if ans == "f":
+                new = lab.label({k: rec[k] for k in rec if k in ("id", "text", "ref_date", "chat", "sender")},
+                                annotator)
+                if new is None:
+                    continue
+                new.update(drafted_by=rec.get("drafted_by"), review="fixed")
+                rec = new
+            elif ans == "u":
+                rec.update(unsure=True, note=lab.ask("  why unsure? "))
+            elif ans == "n":
+                rec.update(gold=Extraction(is_expense=False).model_dump(mode="json"), resolved=[],
+                           resolver_wrong=False, review="fixed")
+            rec["rechecked"] = True
+            upsert(out_path, rec)
+            n += 1
+    except (Quit, EOFError, KeyboardInterrupt):
+        lab._out("\nstopped; progress saved.")
+    return n
+
+
 def drafts_path(labeled: Path) -> Path:
     return labeled.with_name(labeled.stem.replace("_labeled", "") + "_drafts.jsonl")
 
@@ -495,8 +543,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--annotator", default="a1")
     p.add_argument("--id", help="(re)label a single message id")
     p.add_argument("--review", action="store_true", help="confirm/fix LLM-drafted labels instead of typing them")
+    p.add_argument("--recheck", action="store_true", help="careful second pass over saved expense labels")
     a = p.parse_args(argv)
     if a.cmd == "label":
+        if a.recheck:
+            print(f"re-checked {run_recheck(a.source, a.annotator)} label(s)")
+            return
         n = run_labeling(a.source, a.annotator, a.id, review=a.review)
         print(f"labelled {n} message(s) -> {SOURCES[a.source][1].relative_to(ROOT)}")
     elif a.cmd == "split":

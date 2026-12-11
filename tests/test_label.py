@@ -182,3 +182,22 @@ def test_expense_without_item(tmp_path):
     lab, _ = scripted(["y", "500", "", "", "a"])     # amount, no item -> dropped; done; accept
     L.run_labeling("human", "a1", labeler=lab, paths=(raw, out))
     assert L.read_jsonl(out)[0]["gold"] == {"is_expense": True, "items": []}
+
+
+def test_recheck_keep_fix_and_not_expense(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "should_plant", lambda _: False)
+    msgs = [dict(MSG, id=f"m{i}") for i in range(3)]
+    raw, out = tmp_path / "raw.jsonl", tmp_path / "x_labeled.jsonl"
+    L.write_jsonl(raw, msgs)
+    L.write_jsonl(L.drafts_path(out), [{"id": m["id"], "model": "m", "draft": DRAFT} for m in msgs])
+    L.run_labeling("wild", "a1", labeler=scripted(["", "", ""])[0], paths=(raw, out), review=True)
+    lab, _ = scripted(["",                                            # m0 kept
+                       "f", "y", "250", "#4", "fuel", "Kal", "", "", "a",   # m1 fixed to one item
+                       "n"])                                          # m2 not an expense
+    assert L.run_recheck("wild", "a1", labeler=lab, paths=(raw, out)) == 3
+    recs = {r["id"]: r for r in L.read_jsonl(out)}
+    assert all(r["rechecked"] for r in recs.values())
+    assert recs["m0"]["gold"] == DRAFT
+    assert len(recs["m1"]["gold"]["items"]) == 1 and recs["m1"]["drafted_by"] == "m"
+    assert recs["m2"]["gold"]["is_expense"] is False
+    assert L.run_recheck("wild", "a1", labeler=scripted([])[0], paths=(raw, out)) == 0   # nothing left
