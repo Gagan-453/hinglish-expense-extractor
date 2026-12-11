@@ -81,9 +81,20 @@ class LLMExtractor:
         self.name, self.url, self.shots, self.timeout = name, url, shots, timeout
         # "llm:qwen3-1.7b+rec" -> the model vendor's recommended sampling instead of greedy
         self.sampling = QWEN3_RECOMMENDED if name.endswith("+rec") else {"temperature": 0}
+        # "llm:qwen3-1.7b+ft": a LoRA fine-tuned model. It is prompted exactly as in training:
+        # the short system prompt, no examples, thinking off (llama-server --jinja).
+        self.finetuned = name.endswith("+ft")
+        if self.finetuned:
+            self.shots = 0
+            self.sampling = {"temperature": 0, "chat_template_kwargs": {"enable_thinking": False}}
 
     def raw(self, text: str) -> str:
-        body = {"messages": messages(text, self.shots), **self.sampling, "max_tokens": 600,
+        if self.finetuned:
+            from ..train.prepare import chat
+            msgs = chat(text)
+        else:
+            msgs = messages(text, self.shots)
+        body = {"messages": msgs, **self.sampling, "max_tokens": 600,
                 "response_format": {"type": "json_schema", "json_schema": {"name": "extraction", "schema": SCHEMA}}}
         req = urllib.request.Request(f"{self.url}/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})

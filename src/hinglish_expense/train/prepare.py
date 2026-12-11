@@ -1,0 +1,116 @@
+"""Pack synthetic data into a fine-tuning file: one (message -> gold JSON) chat example per line.
+
+    uv run python -m hinglish_expense.train.prepare
+
+Output: data/train/sft_v1.jsonl, each line {"id", "split": "train"|"val", "source", "kind",
+"messages": [system, user, assistant]}. Upload this one file to the Colab notebook.
+
+* The system prompt is SHORT (``FT_SYSTEM``): after fine-tuning the rules live in the
+  weights, so a long prompt would only cost time. The fine-tuned extractor at
+  evaluation uses exactly this prompt (baselines/llm.py, ``+ft`` models).
+* The assistant answer is the gold ``Extraction`` as compact JSON, fields in schema
+  order (D3: item before category).
+* val = 5% by a hash of the id: a training-health check, NOT the real evaluation.
+* Leakage check (D21): no training text may equal or nearly equal a real labelled
+  message. Real texts are read locally and only counts are printed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+from ..schema import Extraction
+
+ROOT = Path(__file__).resolve().parents[3]
+SOURCES = [ROOT / "data/synthetic/template_v1_seed11.jsonl", ROOT / "data/synthetic/llm_write_v1_seed21.jsonl",
+           ROOT / "data/synthetic/template_v0_seed1.jsonl"]
+REAL = [ROOT / "data/private/wild_labeled.jsonl", ROOT / "data/human/labeled.jsonl"]
+OUT = ROOT / "data/train/sft_v1.jsonl"
+VAL_FRACTION = 0.05
+
+FT_SYSTEM = ("Extract the expenses the writer paid for from this Hinglish/English message. "
+             "Reply with JSON only: is_expense, and items with spans copied exactly from the message.")
+
+
+def answer(gold: dict) -> str:
+    return Extraction.model_validate(gold).model_dump_json()
+
+
+def chat(text: str, gold: dict | None = None) -> list[dict]:
+    msgs = [{"role": "system", "content": FT_SYSTEM}, {"role": "user", "content": text}]
+    return msgs + ([{"role": "assistant", "content": answer(gold)}] if gold is not None else [])
+
+
+def is_val(record_id: str) -> bool:
+    return int(hashlib.sha256(f"sft-val:{record_id}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF < VAL_FRACTION
+
+
+def _norm(t: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", t.lower()))
+
+
+def _shingles(t: str, n: int = 4) -> set[str]:
+    w = _norm(t).split()
+    return {" ".join(w[i:i + n]) for i in range(max(len(w) - n + 1, 1))}
+
+
+def leakage(train_texts: list[str], real_texts: list[str], threshold: float = 0.5) -> int:
+    """How many real messages have a training text sharing >= threshold of their 4-word shingles."""
+    index: dict[str, set[int]] = {}
+    for i, t in enumerate(train_texts):
+        for s in _shingles(t):
+            index.setdefault(s, set()).add(i)
+    hits = 0
+    for t in real_texts:
+        sh = _shingles(t)
+        counts = Counter(i for s in sh for i in index.get(s, ()))
+        if counts and max(counts.values()) / len(sh) >= threshold:
+            hits += 1
+    return hits
+
+
+def build(sources: list[Path], real: list[Path], out: Path) -> Counter:
+    stats: Counter = Counter()
+    seen: set[str] = set()
+    rows = []
+    for path in sources:
+        for line in path.read_text().splitlines():
+            r = json.loads(line)
+            key = _norm(r["text"])
+            if key in seen:
+                stats["duplicate"] += 1
+                continue
+            seen.add(key)
+            split = "val" if is_val(r["id"]) else "train"
+            stats[f"{split}_{r.get('source', path.stem)}"] += 1
+            stats[f"{split}_{'expense' if r['gold']['is_expense'] else 'not_expense'}"] += 1
+            rows.append({"id": r["id"], "split": split, "source": r.get("source", path.stem),
+                         "kind": r.get("kind", ""), "messages": chat(r["text"], r["gold"])})
+    real_texts = [json.loads(l)["text"] for p in real if p.exists() for l in p.read_text().splitlines() if l]
+    exact = sum(_norm(t) in seen for t in real_texts)
+    near = leakage([r["messages"][1]["content"] for r in rows], real_texts)
+    stats["leak_exact"], stats["leak_near"], stats["real_checked"] = exact, near, len(real_texts)
+    if exact:
+        raise SystemExit(f"{exact} real message(s) appear verbatim in training data: refusing to write")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    return stats
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="python -m hinglish_expense.train.prepare")
+    p.add_argument("--out", type=Path, default=OUT)
+    a = p.parse_args(argv)
+    stats = build(SOURCES, REAL, a.out)
+    print(f"wrote {a.out.relative_to(ROOT)}")
+    for k, v in sorted(stats.items()):
+        print(f"  {k:32} {v}")
+
+
+if __name__ == "__main__":
+    main()

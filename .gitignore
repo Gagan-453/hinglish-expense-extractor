@@ -11,3 +11,4 @@ data/private/
 .DS_Store
 data/external/
 results/runs/
+data/train/
