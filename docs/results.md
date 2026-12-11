@@ -33,7 +33,7 @@ real labels, so scoring it there would be marking its own homework (D23).
 | Q4_0, laptop GPU | 0.82 | 0.88 | 245 ms | 1.0 s | 2.0 GB |
 | Q4_0, CPU only (4 threads) | 0.82 | 0.88 | 419 ms | 2.5 s | 2.0 GB |
 
-4-bit quantisation costs nothing measurable here (Q4 and Q8 differ on one message each way), and
+4-bit quantisation costs nothing measurable here (same exact-match score; the expense decision differs on one message), and
 the CPU-only speed is usable for a chat app. A free 2-vCPU cloud host will be slower than these 4
 laptop cores; that is the next thing to measure (phase 5).
 
