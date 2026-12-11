@@ -39,3 +39,12 @@ def test_generation_is_reproducible():
     a, _ = generate(50, 7, noise_model={})
     b, _ = generate(50, 7, noise_model={})
     assert a == b
+
+
+def test_v1_adds_hard_negatives_and_stays_valid():
+    from hinglish_expense.datagen.generate import generate
+    recs, stats = generate(300, 5, {}, "v1")
+    neg = sum(not r["gold"]["is_expense"] for r in recs)
+    assert 0.3 < neg / len(recs) < 0.5
+    assert any(r["kind"].startswith("neg_") for r in recs)
+    assert all(r["source"] == "template_v1" for r in recs)

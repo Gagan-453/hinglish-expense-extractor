@@ -209,6 +209,35 @@ NOT_EXPENSE = [
 ]
 
 
+# v1 (phase 3): hard negatives. They mention an amount and often an item, but log nothing,
+# because the writer did not pay (yet). The real set showed this is the main failure of every
+# baseline. Written from the guideline categories, not from real messages (no test leakage).
+# {A}=amount {I}=item {N}=name {T}=small number
+HARD_NEGATIVES = {
+    "request": ["{N} apna share bhej de, {A}", "send me {A} for the {I}", "bhai {A} transfer kar de",
+                "{A} bhej dena jab time mile", "gpay kar de {A}", "you owe me {A}", "{I} ke {A} mujhe de dena",
+                "can you send {A}?", "{N} tere {A} baaki hai", "share for {I}: {A} each, send kar do"],
+    "received": ["{A} aa gaye", "received {A}, thanks", "{N} ne {A} bhej diye", "got {A} back from {N}",
+                 "mil gaye {A}", "{A} credit hua", "{N} ka {A} aa gaya account me", "thanks for the {A}"],
+    "question": ["{I} kitne ka tha?", "how much was the {I}?", "{I} ka kitna hua?", "kitna dena hai {I} ka?",
+                 "{I} {A} ka tha kya?", "is {A} ok for {I}?", "{I} ka total kitna aaya?", "{A} zyada nahi hai {I} ke liye?"],
+    "plan": ["kal {I} lena hai, around {A}", "will pay {A} for {I} tomorrow", "{I} ke {A} dene hain",
+             "{A} ka {I} order karna hai", "planning to buy {I}, budget {A}", "next week {I} ke liye {A} rakhna",
+             "{I} book karte hai, {A} hoga", "{A} tak ka {I} dekh"],
+    "price": ["{I} {A} ka hai", "{I} is {A} here", "{I} {A} per day", "{A} me mil raha hai {I}",
+              "{I} price {A} online", "{I} {A} se start hota hai", "yaha {I} {A} ka hai, bahut mehnga",
+              "{I} for {A}, worth it?", "{I} pe {A} off chal raha hai"],
+    "other_paid": ["{N} ne {A} ka {I} liya", "{N} paid {A} for {I}", "{N} ka {I} {A} ka aaya",
+                   "{N} ne {I} pe {A} uda diye", "papa ne {A} diye {I} ke liye"],
+    "loan": ["{N} ko {A} udhaar diye", "lent {A} to {N}", "{N} se {A} udhaar liye", "{A} borrow kiye {N} se"],
+    "not_money": ["{T} baje milte hai", "room {R} me hu", "{T} log aa rahe hai", "{T} km door hai",
+                  "train {R} pe hu", "{T} min me pahuch raha", "{R} pe call kar", "{T} din ki chutti hai"],
+}
+EN_CLAUSES = ["{I} was {A}", "{I} cost {A}", "paid {A} for the {I}", "I paid {A} for {I}", "{A} spent on {I}",
+              "{I} came to {A}", "got {I} for {A}", "{I} for {A} done", "{A} on {I}"]
+CHAT_PREFIXES = ["guys ", "bro ", "fyi ", "ok so ", "Guys, ", "update: "]
+
+
 def _segments(template: str, fills: dict[str, list[Seg]]) -> list[Seg]:
     out: list[Seg] = []
     i = 0
@@ -294,7 +323,23 @@ class Example:
     kind: str = ""
 
 
-def build(ref: dt.date, rng: random.Random) -> Example:
+def build_hard_negative(rng: random.Random) -> Example:
+    kind = rng.choice(list(HARD_NEGATIVES))
+    tpl = rng.choice(HARD_NEGATIVES[kind])
+    cat = rng.choices(list(CATEGORY_WEIGHTS), weights=list(CATEGORY_WEIGHTS.values()))[0]
+    item, lo, hi, _ = rng.choices(ITEMS[cat], weights=[w for *_, w in ITEMS[cat]])[0]
+    before, span, after = render_amount(realistic_price(lo, hi, rng), rng)
+    fills = {"A": [(before + span + after, None)], "I": [(item, None)], "N": [(rng.choice(NAMES), None)],
+             "T": [(str(rng.randint(2, 12)), None)], "R": [(str(rng.randint(101, 9999)), None)]}
+    segs = _segments(tpl, fills)
+    if rng.random() < 0.2:
+        segs = [(rng.choice(CHAT_PREFIXES + PREFIXES[:2]), None)] + segs
+    return Example(segs, False, kind=f"neg_{kind}")
+
+
+def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
+    if version == "v1" and rng.random() < 0.30:
+        return build_hard_negative(rng)
     if rng.random() < 0.15:
         tpl = rng.choice(NOT_EXPENSE)
         fills = {"A": [(str(realistic_price(50, 5000, rng)), None)], "N": [(rng.choice(NAMES), None)]}
@@ -317,7 +362,8 @@ def build(ref: dt.date, rng: random.Random) -> Example:
         before, span, after = render_amount(amount, rng)
         a_segs: list[Seg] = ([(before, None)] if before else []) + [(span, ("amount", i))] + \
                             ([(after, None)] if after else [])
-        templates = [t for t in CLAUSES if not ("bill" in t and "bill" in item)]
+        pool = CLAUSES + EN_CLAUSES * 2 if version == "v1" else CLAUSES
+        templates = [t for t in pool if not ("bill" in t and "bill" in item)]
         clause = _segments(rng.choice(templates), {"A": a_segs, "I": [(item, ("item", i))]})
         share = Decimal(amount)
         if n_items == 1 and rng.random() < 0.1:
@@ -341,7 +387,7 @@ def build(ref: dt.date, rng: random.Random) -> Example:
 
     segs: list[Seg] = []
     if rng.random() < 0.15:
-        segs.append((rng.choice(PREFIXES), None))
+        segs.append((rng.choice(PREFIXES + CHAT_PREFIXES if version == "v1" else PREFIXES), None))
     if date and rng.random() < 0.75:
         # "28 dec 2549 ka jeans" reads like a year: separate numeric dates from the amount
         sep = ", " if date.span[0].isdigit() else " "
@@ -411,13 +457,13 @@ def validate(text: str, gold: Extraction, ex: Example, ref: dt.date) -> str | No
     return None
 
 
-def generate(n: int, seed: int, noise_model: dict) -> tuple[list[dict], Counter]:
+def generate(n: int, seed: int, noise_model: dict, version: str = "v0") -> tuple[list[dict], Counter]:
     rng = random.Random(seed)
     noise = Noise(noise_model, rng)
     records, stats = [], Counter()
     while len(records) < n:
         ref = dt.date(2026, 1, 1) + dt.timedelta(days=rng.randrange(365))
-        ex = build(ref, rng)
+        ex = build(ref, rng, version)
         text, gold = realise(ex, noise, rng)
         why = validate(text, gold, ex, ref)
         stats["rejected_" + why if why else "accepted"] += 1
@@ -425,7 +471,7 @@ def generate(n: int, seed: int, noise_model: dict) -> tuple[list[dict], Counter]
             continue
         stats["kind_" + ex.kind] += 1
         records.append({"id": f"synth-{seed}-{len(records):06d}", "text": text, "ref_date": ref.isoformat(),
-                        "gold": gold.model_dump(mode="json"), "source": "template_v0", "kind": ex.kind})
+                        "gold": gold.model_dump(mode="json"), "source": f"template_{version}", "kind": ex.kind})
     return records, stats
 
 
@@ -434,10 +480,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-n", type=int, default=2000)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", type=Path, default=None)
+    p.add_argument("--version", default="v0", choices=["v0", "v1"])
     a = p.parse_args(argv)
     model = json.loads(NOISE.read_text()) if NOISE.exists() else {}
-    records, stats = generate(a.n, a.seed, model)
-    out = a.out or OUT_DIR / f"template_v0_seed{a.seed}.jsonl"
+    records, stats = generate(a.n, a.seed, model, a.version)
+    out = a.out or OUT_DIR / f"template_{a.version}_seed{a.seed}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
     print(f"wrote {len(records)} -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
