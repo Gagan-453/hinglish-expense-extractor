@@ -100,7 +100,12 @@ Goal: know the floor and the ceiling before training anything.
 - Dataset card.
 
 ### Phase 4 — Fine-tuning
-- QLoRA on Colab/Kaggle T4 GPUs (HF `transformers` + `peft` + `trl`, Unsloth).
+- [x] LoRA on Colab T4 (`notebooks/finetune_lora.ipynb`, transformers + peft). Qwen3-1.7B on sft_v1:
+  real 0.74 (CI 0.65–0.83) vs 0.52 prompted and 0.80 for Llama-3.1-8B; synthetic 0.998 (saturated, D27).
+- [x] Error analysis (aggregates only on the private set): "is it an expense?" now on par with the 8B
+  (11 false alarms vs 10); main gap is item spans (0.57 vs 0.74): real items are often multi-word or
+  several things under one amount, which v1 data barely had → data v2 (D26).
+- [x] Same recipe locally with MLX on Apple Silicon (`scripts/train_mlx.sh`, D28).
 - Pick the base model using the phase-2 few-shot results.
 - Ablations: training-set size, model size, template vs LLM-generated data mix, constrained decoding on/off.
 - Error analysis on dev; one final run on test.
@@ -147,6 +152,9 @@ Goal: know the floor and the ceiling before training anything.
 | D23 | Real messages may be labelled by reviewing local-LLM drafts (`label --review`) | Typing every span was too slow to get done. Trade-off: anchoring bias. Mitigations: ~1 in 8 drafts carries a planted wrong category (attention check, logged); every record stores `drafted_by`; the drafting model (Qwen2.5-14B) is not ranked on sets it drafted; the README states labels are model-drafted, human-verified. Drafting runs locally, so D14 holds. |
 | D24 | Prompted baselines use greedy decoding, except a vendor-recommended variant (`+rec`) where the vendor says greedy breaks the model | Greedy is repeatable and is the default. Qwen3 loops under greedy (37% valid output, 10x slower); with its documented settings it is 100% valid. Both are reported so the comparison stays honest. |
 | D25 | Training data v1: template v1 (40% non-expenses, mostly hard ones) + LLM-written messages (Qwen2.5-14B) whose labels are fixed before the text is written | Every baseline failed mainly on "is it an expense?". The writer only phrases a pre-chosen answer; code checks spans, extra amounts/dates and resolved values, and a second model call screens non-expenses. Prompts hold no real messages (D14, D21). |
+| D26 | Data v2 adds multi-word items and several things under one amount (one item, span covering all, guidelines §2); a compound's category is its pricier part | The v1 fine-tuned model's main real-data error was cutting multi-word items short or splitting a shared amount into two items. "Pricier part" is a mechanical stand-in for "main part of the spend". |
+| D27 | Synthetic scores no longer guide decisions; only the real set does | The fine-tuned model scores 0.998 on unseen synthetic data but 0.74 on real messages: the synthetic set is saturated and measures only how well a model fits our generators. |
+| D28 | Local fine-tuning with MLX uses the notebook's recipe exactly (rank 16, alpha 32, all linear layers, 2 epochs, lr 2e-4 cosine, effective batch 16, prompt masked); the GGUF is quantised like the baseline file | Lets runs happen without Colab, and keeps "fine-tuned vs not" a comparison of training only, not of quantisation. |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
 

@@ -125,6 +125,15 @@ organised. Updated as new concepts appear in later phases.
   makes fine-tuning fit on a free 16 GB T4 GPU.
 - **Hyperparameters**: training settings we choose (learning rate, epochs, LoRA rank…).
 - **Epoch**: one full pass over the training data.
+- **Loss**: a number for how wrong the model's predictions are on the training answers (lower is better). Training is the automatic process of lowering it.
+- **Gradient / backpropagation**: for every trainable weight, the direction and size of change that would lower the loss, computed automatically by calculus. The **optimizer** (AdamW here) applies those changes in small steps.
+- **Learning rate (and warmup, cosine schedule)**: how big each weight change is. It ramps up from zero over the first ~3% of steps (warmup), then smoothly decays to zero (cosine).
+- **Batch / gradient accumulation**: the number of examples averaged per weight update. Accumulation adds up gradients from several small batches before one update, so 4 × 4 behaves like 16 while using less memory.
+- **Prompt masking (answer-only loss)**: the loss counts only the answer tokens, not the prompt, so the model learns to produce answers rather than to repeat questions.
+- **Adapter**: the small set of LoRA weights produced by training (~35 MB); base model + adapter = fine-tuned model. **Fusing/merging** adds the adapter into the base weights to make one standalone model file.
+- **Train/serve skew**: any difference between how inputs look in training and in use (e.g. a different prompt layout). It silently costs accuracy, so we check that both render the exact same prompt.
+- **Saturation**: when a test set is so easy for a model that scores are near 100% and stop telling models apart. Our synthetic sets saturated after fine-tuning (0.998), so only the real set guides decisions.
+- **Generalisation gap**: the difference between the score on data like the training data (synthetic 0.998) and on real data (0.74). Closing it is the main job of better training data.
 - **Overfitting**: memorising training data instead of learning the pattern. It applies to hand-written rules too: rules fixed on seed 2's failures score 0.978 there but 0.943 on unseen seed 1.
   It shows up as training loss going down while dev accuracy stalls or drops.
 - **Inference**: running a trained model to get outputs.
