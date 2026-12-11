@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import json
 import random
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
@@ -32,7 +33,7 @@ from ..grounding import ungrounded_spans
 from ..resolve import resolve
 from ..resolve.numbers import _HINDI_UNITS, UnparseableNumber, parse_number
 from ..schema import Category, ExtractedItem, Extraction, Split
-from .lexicon import (CATEGORY_WEIGHTS, CURRENCY_AFTER, CURRENCY_BEFORE, DATES_RELATIVE, ITEMS, NAMES,
+from .lexicon import (COMPOUND_JOINERS, COMPOUND_PAIRS, COMPOUND_WEIGHTS, QUALIFIED, CATEGORY_WEIGHTS, CURRENCY_AFTER, CURRENCY_BEFORE, DATES_RELATIVE, ITEMS, NAMES,
                       WEEKDAY_WORDS)
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -337,8 +338,42 @@ def build_hard_negative(rng: random.Random) -> Example:
     return Example(segs, False, kind=f"neg_{kind}")
 
 
+def _draw(cat: Category, table: dict, rng: random.Random):
+    return rng.choices(table[cat], weights=[w for *_, w in table[cat]])[0]
+
+
+def pick_item_v2(rng: random.Random, used: set[str]) -> tuple[Category, str, int, int, str]:
+    """v2 items: plain (70%), a multi-word phrase (15%), or two things under ONE amount (15%).
+
+    Compound items follow guidelines §2: one amount, one item whose span covers both things
+    ("scooty and petrol 465"). Its category is that of the pricier thing (the main part of the spend).
+    """
+    cats = list(CATEGORY_WEIGHTS)
+    weights = [CATEGORY_WEIGHTS[c] for c in cats]
+    while True:
+        r = rng.random()
+        cat = rng.choices(cats, weights=weights)[0]
+        if r < 0.15 and cat in QUALIFIED:
+            item, lo, hi, _ = _draw(cat, QUALIFIED, rng)
+            how = "qualified"
+        elif r < 0.30:
+            c1, c2 = rng.choices(COMPOUND_PAIRS, weights=COMPOUND_WEIGHTS)[0]
+            (a, lo1, hi1, _), (b, lo2, hi2, _) = _draw(c1, ITEMS, rng), _draw(c2, ITEMS, rng)
+            if a == b:
+                continue
+            item, lo, hi = f"{a}{rng.choice(COMPOUND_JOINERS)}{b}", lo1 + lo2, hi1 + hi2
+            cat = c1 if hi1 >= hi2 else c2
+            how = "compound"
+        else:
+            item, lo, hi, _ = _draw(cat, ITEMS, rng)
+            how = "plain"
+        if not any(w in used for w in re.findall(r"[a-z]+", item.lower())):
+            used.update(re.findall(r"[a-z]+", item.lower()))
+            return cat, item, lo, hi, how
+
+
 def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
-    if version == "v1" and rng.random() < 0.30:
+    if version in ("v1", "v2") and rng.random() < 0.30:
         return build_hard_negative(rng)
     if rng.random() < 0.15:
         tpl = rng.choice(NOT_EXPENSE)
@@ -352,17 +387,22 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
     ex = Example([], True, kind=f"{n_items}_items" + ("_dated" if date else ""))
     used: set[str] = set()
     for i in range(n_items):
-        while True:
-            cat = rng.choices(cats, weights=[CATEGORY_WEIGHTS[c] for c in cats])[0]
-            item, lo, hi, _ = rng.choices(ITEMS[cat], weights=[w for *_, w in ITEMS[cat]])[0]
-            if item not in used:
-                used.add(item)
-                break
+        if version == "v2":
+            cat, item, lo, hi, how = pick_item_v2(rng, used)
+            if how != "plain":
+                ex.kind += f"_{how}"
+        else:
+            while True:
+                cat = rng.choices(cats, weights=[CATEGORY_WEIGHTS[c] for c in cats])[0]
+                item, lo, hi, _ = rng.choices(ITEMS[cat], weights=[w for *_, w in ITEMS[cat]])[0]
+                if item not in used:
+                    used.add(item)
+                    break
         amount = realistic_price(lo, hi, rng)
         before, span, after = render_amount(amount, rng)
         a_segs: list[Seg] = ([(before, None)] if before else []) + [(span, ("amount", i))] + \
                             ([(after, None)] if after else [])
-        pool = CLAUSES + EN_CLAUSES * 2 if version == "v1" else CLAUSES
+        pool = CLAUSES + EN_CLAUSES * 2 if version in ("v1", "v2") else CLAUSES
         templates = [t for t in pool if not ("bill" in t and "bill" in item)]
         clause = _segments(rng.choice(templates), {"A": a_segs, "I": [(item, ("item", i))]})
         share = Decimal(amount)
@@ -387,7 +427,7 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
 
     segs: list[Seg] = []
     if rng.random() < 0.15:
-        segs.append((rng.choice(PREFIXES + CHAT_PREFIXES if version == "v1" else PREFIXES), None))
+        segs.append((rng.choice(PREFIXES + CHAT_PREFIXES if version in ("v1", "v2") else PREFIXES), None))
     if date and rng.random() < 0.75:
         # "28 dec 2549 ka jeans" reads like a year: separate numeric dates from the amount
         sep = ", " if date.span[0].isdigit() else " "
@@ -480,7 +520,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-n", type=int, default=2000)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", type=Path, default=None)
-    p.add_argument("--version", default="v0", choices=["v0", "v1"])
+    p.add_argument("--version", default="v0", choices=["v0", "v1", "v2"])
     a = p.parse_args(argv)
     model = json.loads(NOISE.read_text()) if NOISE.exists() else {}
     records, stats = generate(a.n, a.seed, model, a.version)

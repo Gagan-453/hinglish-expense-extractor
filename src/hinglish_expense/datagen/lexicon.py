@@ -62,3 +62,35 @@ CURRENCY_BEFORE = ["rs ", "Rs ", "₹", "rs. ", "INR "]
 CURRENCY_AFTER = [" rs", " rupaye", " rupees", "/-", " rs.", " rupay"]
 
 NAMES = ["Rahul", "Amit", "Priya", "Neha", "Rohit", "Sneha", "Vikas", "Pooja", "Arjun", "Kavya"]
+
+# v2: multi-word item phrases people actually write (qualifier + thing). Same tuple shape as ITEMS.
+QUALIFIED: dict[Category, list[tuple[str, int, int, float]]] = {
+    Category.FOOD: [("office lunch", 100, 400, 1), ("team dinner", 800, 4000, 1), ("dominos pizza", 250, 900, 1),
+                    ("canteen khana", 50, 200, 1), ("late night maggi", 30, 120, 0.5), ("chai nashta", 40, 200, 1),
+                    ("birthday cake", 400, 1500, 0.7), ("mess fees", 2000, 4500, 0.5)],
+    Category.GROCERIES: [("monthly ration", 1500, 6000, 1), ("sabzi fruits", 100, 600, 1), ("dmart groceries", 500, 4000, 1)],
+    Category.TRANSPORT: [("auto ride", 30, 300, 1), ("uber ride", 120, 900, 1), ("metro card recharge", 100, 1000, 0.8),
+                         ("airport cab", 500, 1500, 0.7), ("bike parking", 10, 60, 0.5)],
+    Category.FUEL: [("bike petrol", 100, 600, 1), ("car petrol", 1000, 4000, 1), ("scooty petrol", 100, 500, 1)],
+    Category.SHOPPING: [("amazon order", 200, 4000, 1), ("flipkart order", 200, 4000, 1), ("new shoes", 800, 5000, 0.7),
+                        ("phone case", 150, 600, 0.6)],
+    Category.BILLS: [("jio recharge", 199, 999, 1), ("airtel recharge", 199, 999, 1), ("dth recharge", 200, 600, 0.6),
+                     ("water bill", 200, 900, 0.6), ("broadband bill", 500, 1500, 0.6)],
+    Category.HEALTH: [("eye checkup", 300, 1500, 0.6), ("dental checkup", 300, 2000, 0.6), ("protein powder", 1500, 4000, 0.5)],
+    Category.ENTERTAINMENT: [("movie tickets", 300, 1500, 1), ("match tickets", 500, 4000, 0.6), ("bowling game", 300, 1200, 0.5)],
+    Category.TRAVEL: [("goa trip", 5000, 25000, 0.7), ("hotel booking", 1500, 8000, 1), ("train tickets", 300, 3000, 1)],
+    Category.EDUCATION: [("college fees", 10000, 80000, 0.7), ("tuition fees", 1000, 6000, 0.8), ("exam form", 300, 1500, 0.5)],
+    Category.PERSONAL: [("beard trim", 50, 200, 0.7), ("hair spa", 500, 2000, 0.5), ("dry cleaning", 150, 800, 0.7)],
+    Category.GIFTS: [("wedding shagun", 501, 5100, 0.8), ("birthday present", 300, 3000, 0.8)],
+    Category.OTHER: [("bike service", 400, 2500, 0.8), ("courier charges", 50, 400, 0.6)],
+}
+# (first, second) category pairs that naturally share one amount: "chai samosa 60",
+# "scooty and petrol 465", "movie and popcorn 700". Odd pairs ("toll & haircut") are left out.
+COMPOUND_PAIRS = [(Category.FOOD, Category.FOOD), (Category.GROCERIES, Category.GROCERIES),
+                  (Category.TRANSPORT, Category.FUEL), (Category.FUEL, Category.TRANSPORT),
+                  (Category.ENTERTAINMENT, Category.FOOD), (Category.FOOD, Category.TRANSPORT),
+                  (Category.PERSONAL, Category.PERSONAL), (Category.SHOPPING, Category.SHOPPING),
+                  (Category.GROCERIES, Category.FOOD)]
+COMPOUND_WEIGHTS = [4, 2, 1, 1, 1, 1, 0.5, 1, 1]
+# no comma: commas already separate items, so "dinner, ola 3600" would be ambiguous even to a person
+COMPOUND_JOINERS = [" and ", " aur ", " + ", " & ", " "]

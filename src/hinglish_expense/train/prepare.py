@@ -27,10 +27,16 @@ from pathlib import Path
 from ..schema import Extraction
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCES = [ROOT / "data/synthetic/template_v1_seed11.jsonl", ROOT / "data/synthetic/llm_write_v1_seed21.jsonl",
-           ROOT / "data/synthetic/template_v0_seed1.jsonl"]
+_SYN = ROOT / "data/synthetic"
+VERSIONS = {
+    "v1": [_SYN / "template_v1_seed11.jsonl", _SYN / "llm_write_v1_seed21.jsonl", _SYN / "template_v0_seed1.jsonl"],
+    # v2 = v1 + multi-word and shared-amount items (the main item error of the v1 model on real data)
+    "v2": [_SYN / "template_v1_seed11.jsonl", _SYN / "llm_write_v1_seed21.jsonl", _SYN / "template_v0_seed1.jsonl",
+           _SYN / "template_v2_seed31.jsonl"],
+}
+SOURCES = VERSIONS["v1"]
 REAL = [ROOT / "data/private/wild_labeled.jsonl", ROOT / "data/human/labeled.jsonl"]
-OUT = ROOT / "data/train/sft_v1.jsonl"
+OUT_DIR = ROOT / "data/train"
 VAL_FRACTION = 0.05
 
 FT_SYSTEM = ("Extract the expenses the writer paid for from this Hinglish/English message. "
@@ -104,10 +110,12 @@ def build(sources: list[Path], real: list[Path], out: Path) -> Counter:
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m hinglish_expense.train.prepare")
-    p.add_argument("--out", type=Path, default=OUT)
+    p.add_argument("--version", default="v1", choices=list(VERSIONS))
+    p.add_argument("--out", type=Path)
     a = p.parse_args(argv)
-    stats = build(SOURCES, REAL, a.out)
-    print(f"wrote {a.out.relative_to(ROOT)}")
+    out = a.out or OUT_DIR / f"sft_{a.version}.jsonl"
+    stats = build(VERSIONS[a.version], REAL, out)
+    print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
     for k, v in sorted(stats.items()):
         print(f"  {k:32} {v}")
 
