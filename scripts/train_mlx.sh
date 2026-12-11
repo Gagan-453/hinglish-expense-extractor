@@ -15,13 +15,17 @@ LLAMA_CPP=${LLAMA_CPP:-$HOME/fieldmind-build/llama.cpp}
 mkdir -p "$OUT"
 STEPS=$(grep -oE 'arguments: \[[^,]+, *[0-9]+' "$DATA/lora.yaml" | grep -oE '[0-9]+$')
 WARM=$(grep -oE 'warmup: *[0-9]+' "$DATA/lora.yaml" | grep -oE '[0-9]+$')
-ITERS=$((STEPS + WARM))
+BATCH=${BATCH:-4}                       # per mini-batch; 4 fits next to other GPU users on 24 GB
+ACCUM=$((16 / BATCH))                   # effective batch 16, as in the notebook
+# mlx-lm counts --iters in MINI-batches and updates weights every ACCUM of them, while the LR
+# schedule counts weight updates: so iters = updates x ACCUM.
+ITERS=$(((STEPS + WARM) * ACCUM))
 
-echo "== train $NAME: $ITERS steps"
+echo "== train $NAME: $((STEPS + WARM)) weight updates = $ITERS mini-batches of $BATCH"
 uv run --no-project --with mlx-lm python -m mlx_lm lora --model "$BASE" --train --data "$DATA" -c "$DATA/lora.yaml" \
-  --fine-tune-type lora --num-layers -1 --batch-size 8 --grad-accumulation-steps 2 --iters "$ITERS" \
+  --fine-tune-type lora --num-layers -1 --batch-size $BATCH --grad-accumulation-steps $ACCUM --iters "$ITERS" \
   --learning-rate 2e-4 --optimizer adamw --mask-prompt --max-seq-length 512 --grad-checkpoint \
-  --steps-per-report 25 --steps-per-eval 200 --val-batches 25 --save-every 1000 --seed 13 \
+  --steps-per-report 100 --steps-per-eval 800 --val-batches 25 --save-every 2000 --seed 13 \
   --adapter-path "$OUT/adapter" 2>&1 | tee "$OUT/train.log"
 
 echo "== fuse adapter into the base weights"
