@@ -121,7 +121,10 @@ Goal: know the floor and the ceiling before training anything.
 - [x] Merge the LoRA adapter, convert to GGUF, quantise (Q8/Q4), serve with llama.cpp on CPU.
 - [x] Quantisation loss: none measurable (Llama-3B+LoRA Q4 0.82 = Q8 0.82). CPU-only (4 threads) p50 419 ms.
 - Measure the accuracy lost to quantisation, p50/p95 latency, and cost per 1k messages.
-- Deploy on a free tier (e.g. a Hugging Face Space on CPU).
+- [x] Model on HF Hub: `Gagan-453/Llama-3.2-3B-hinglish-expense-GGUF` (Q4_0 + adapter, Llama licence).
+- [x] Demo app (`space/`: llama-server + project extractor, Gradio, Docker); GIF in README.
+- Deploy on a free tier: HF Docker/Gradio Spaces now need PRO (tried 2026-12-12), so not free.
+  Open option: Oracle Cloud Always Free ARM VM.
 
 ### Phase 6 — App
 - FastAPI + SQLite backend, simple polished web UI, Telegram bot.
