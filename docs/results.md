@@ -75,6 +75,9 @@ examples in the prompt, so each call reads far fewer prompt tokens.
   payment, a price discussion, a plan). This is the largest error type for every model, including
   the 8B; only 3 of these are shared by all the strong models, so some may be label ambiguity.
 - 3 missed expenses.
+- A pattern seen in spot checks on made-up messages: a second item after a split item can be
+  dropped ("dinner 1.2k, 4 logo mein split. aur 80 ki chai" → only the dinner). Training data
+  rarely puts a split item first in a multi-item message.
 - 5 right decision, wrong details (mostly item boundaries and category).
 
 ## Caveats
