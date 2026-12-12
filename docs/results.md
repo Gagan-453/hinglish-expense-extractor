@@ -76,8 +76,9 @@ examples in the prompt, so each call reads far fewer prompt tokens.
   the 8B; only 3 of these are shared by all the strong models, so some may be label ambiguity.
 - 3 missed expenses.
 - A pattern seen in spot checks on made-up messages: a second item after a split item can be
-  dropped ("dinner 1.2k, 4 logo mein split. aur 80 ki chai" → only the dinner). Training data
-  rarely puts a split item first in a multi-item message.
+  dropped ("dinner 1.2k, 4 logo mein split. aur 80 ki chai" → only the dinner). Cause found in
+  the data: of 2,443 multi-item training examples, none has a split item followed by an unsplit
+  one. An easy fix for data v3.
 - 5 right decision, wrong details (mostly item boundaries and category).
 
 ## Caveats
