@@ -80,11 +80,18 @@ and own spend mixed with someone else's money (1/8). Data v3 added both patterns
 |---|---|---|---|
 | data v2 | 0.71 | **0.82** | **0.79** |
 | data v3 | **0.91** (splits 10/10, mixed 5/8) | 0.75 | 0.72 |
+| data v3a (split fix only) | 0.82 (splits 10/10, mixed 1/8) | **0.84** | **0.83** |
 
 v3 vs v2 on real messages: −0.07 (CI −0.15 to +0.01); 4 messages gained, 10 lost, more errors of
 every type. The probes measured what was added, so they improved by construction; the real
-messages did not. **v2 stays the served model.** An ablation (v3a: the split fix only, no mixed
-messages) is running to find which half hurt.
+messages did not.
+
+The ablation v3a keeps only the split fix and drops the mixed messages. It fixes the split probes
+(10/10) and does not hurt real accuracy: 0.84 vs v2's 0.82 overall (4 gained, 2 lost), 0.83 vs
+0.79 on the locked test split, equal on dev. So the **mixed messages were what hurt**: teaching
+"ignore the other person's money inside a spend message" made the model drop real spends too.
+The gain over v2 is within noise (CI −0.08 to +0.03), so the claim is "fixes splits at no cost",
+not "more accurate". **v3a is now the served model** (D32); mixed messages stay an open gap.
 
 ## Remaining errors (Llama-3B + LoRA, 16 of 89 wrong)
 
@@ -95,7 +102,7 @@ messages) is running to find which half hurt.
 - A pattern seen in spot checks on made-up messages: a second item after a split item can be
   dropped ("dinner 1.2k, 4 logo mein split. aur 80 ki chai" → only the dinner). Cause found in
   the data: of 2,443 multi-item training examples, none has a split item followed by an unsplit
-  one. An easy fix for data v3.
+  one. Fixed in data v3a (split probes 10/10).
 - 5 right decision, wrong details (mostly item boundaries and category).
 
 ## Caveats

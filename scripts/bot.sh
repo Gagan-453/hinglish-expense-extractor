@@ -5,7 +5,7 @@
 set -u
 cd "$(dirname "$0")/.."
 FRONT=${1:-chat}
-GGUF=${MODEL_GGUF:-models/llama3.2-3b-v2/model-Q4_0.gguf}
+GGUF=${MODEL_GGUF:-models/llama3.2-3b-v3a/model-Q4_0.gguf}
 if ! curl -sf http://127.0.0.1:8088/health > /dev/null; then
   echo "starting model server ($GGUF)"
   llama-server -m "$GGUF" --jinja --host 127.0.0.1 --port 8088 -c 2048 -ngl 99 --parallel 2 \

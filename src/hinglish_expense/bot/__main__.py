@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("front", choices=["chat", "telegram", "whatsapp"])
     a = p.parse_args(argv)
     load_env()
-    model = os.environ.get("HE_MODEL", "llama3.2-3b-v2+ft")
+    model = os.environ.get("HE_MODEL", "llama3.2-3b-v3a+ft")
     extractor = LLMExtractor(f"llm:{model}", os.environ.get("HE_MODEL_URL", "http://127.0.0.1:8088"), timeout=60)
     bot = Bot(Store(os.environ.get("HE_DB", ROOT / "data/private/expenses.db")), extractor)
 

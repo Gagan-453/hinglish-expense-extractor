@@ -114,6 +114,7 @@ Goal: know the floor and the ceiling before training anything.
   CI +0.15–+0.38) and 0.80 for the prompted 8B (paired +0.02, CI −0.08–+0.12: on par at 3/8 the size).
   Picked as the model to serve (D29). Results write-up: `docs/results.md`.
 - [x] Data v3 (multi-item splits + mixed own/other money): fixed the probes, hurt real data (D31).
+- [x] Ablation v3a (split fix only): no real-set cost, now served (D32). Mixed messages still open.
 - Pick the base model using the phase-2 few-shot results.
 - Ablations: training-set size, model size, template vs LLM-generated data mix, constrained decoding on/off.
 - Error analysis on dev; one final run on test.
@@ -170,6 +171,7 @@ Goal: know the floor and the ceiling before training anything.
 | D28 | Local fine-tuning with MLX uses the notebook's recipe exactly (rank 16, alpha 32, all linear layers, 2 epochs, lr 2e-4 cosine, effective batch 16, prompt masked); the GGUF is quantised like the baseline file | Lets runs happen without Colab, and keeps "fine-tuned vs not" a comparison of training only, not of quantisation. |
 | D29 | Serve Llama-3.2-3B + LoRA (data v2, Q4_0) | Best real-set score (0.82), on par with the prompted 8B at ~2.5× lower p50 latency (245 vs 624 ms, clean benchmark); 1.7B is not significantly worse (+0.07, CI −0.01–+0.15) and stays the fallback if a CPU-only host is too slow. |
 | D30 | Weak spots are searched with a Claude-written probe set (`data/probes/`), never with the locked test split; probes are excluded from training by the leakage check | The dev split had only 4 errors to study; looking at test errors would tune to the exam. |
+| D32 | Serve Llama-3B v3a (split fix only): probes 0.71 → 0.82, real 0.82 → 0.84, test split 0.79 → 0.83 | v3 vs v3a isolates the cause: the mixed own/other messages hurt, the split fix didn't. Gain over v2 is within noise; chosen because it fixes splits without a real-set cost. |
 | D31 | Data v3 rejected: probes 0.71 → 0.91 but real 0.82 → 0.75 (test split 0.79 → 0.72); v2 stays served | Only the real set decides (D27). Ablation v3a (split fix without mixed messages) to find the cause. |
 | D14 | Real chats: local-only, never trained on, never sent to free-tier APIs | They're friends' private messages: no consent for publication, free tiers may train on inputs, and a model can memorise training data. Using them only for evaluation also keeps them a fair test. |
 | D13 | Phase-3 coverage comes from dev-set error analysis, not from copying the test scenario list | Building training templates straight from test scenarios would tailor the training data to the test set. |
