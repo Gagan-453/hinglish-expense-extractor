@@ -4,6 +4,8 @@ Log expenses the way you'd text a friend, in Hinglish or English, and get clean 
 A small open model (Llama-3.2-3B), fine-tuned with LoRA on synthetic data only, reads the message;
 plain code works out the numbers and dates.
 
+![Demo: three messages turned into expense records](docs/demo.gif)
+
 | message (sent 12 Dec) | records |
 |---|---|
 | `250 ka petrol dala aaj, 80 chai` | ₹250 petrol · fuel · 12 Dec<br>₹80 chai · food · 12 Dec |
@@ -98,6 +100,11 @@ uv run python -m hinglish_expense.eval.run --extractor rules --data data/synthet
 llama-server -m model-Q4_0.gguf --jinja --port 8088
 uv run python -m hinglish_expense.baselines.llm try --model "llama3.2-3b-v2+ft" --text "250 ka petrol, 80 chai"
 ```
+
+Demo web page (the GIF above): start `llama-server` as above, then
+`cd space && uv run --project .. --with gradio python app.py` and open http://localhost:7860.
+`space/Dockerfile` packages the same thing for any Docker host. The model is on Hugging Face:
+[Gagan-453/Llama-3.2-3B-hinglish-expense-GGUF](https://huggingface.co/Gagan-453/Llama-3.2-3B-hinglish-expense-GGUF).
 
 Train locally (Apple Silicon): `scripts/train_mlx.sh <name> <hf_model_dir> data/train/mlx_v2 Q4_0`.
 Train on Colab: [notebooks/finetune_lora.ipynb](notebooks/finetune_lora.ipynb).
