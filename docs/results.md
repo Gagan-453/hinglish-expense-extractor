@@ -69,6 +69,23 @@ examples in the prompt, so each call reads far fewer prompt tokens.
 5. **Synthetic test sets stop being useful.** Fine-tuned models score 0.998–1.0 on held-out synthetic
    data; only the real set separates them (D27).
 
+## Data v3: fixing what a probe set finds can hurt real accuracy
+
+The v2 model's dev-split errors were too few to study (4 of 31), so weak spots were looked for
+with a 65-message **probe set** written by Claude (`data/probes/`, kept out of training). It
+found two gaps the training data never showed: a split item next to other items (0/10 right)
+and own spend mixed with someone else's money (1/8). Data v3 added both patterns.
+
+| Llama-3.2-3B + LoRA | probes | real, all 89 | real, locked test (58) |
+|---|---|---|---|
+| data v2 | 0.71 | **0.82** | **0.79** |
+| data v3 | **0.91** (splits 10/10, mixed 5/8) | 0.75 | 0.72 |
+
+v3 vs v2 on real messages: −0.07 (CI −0.15 to +0.01); 4 messages gained, 10 lost, more errors of
+every type. The probes measured what was added, so they improved by construction; the real
+messages did not. **v2 stays the served model.** An ablation (v3a: the split fix only, no mixed
+messages) is running to find which half hurt.
+
 ## Remaining errors (Llama-3B + LoRA, 16 of 89 wrong)
 
 - 8 false alarms: messages that talk about money but aren't the writer's spend (someone else's

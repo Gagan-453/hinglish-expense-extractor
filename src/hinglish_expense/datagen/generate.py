@@ -377,7 +377,7 @@ def pick_item_v2(rng: random.Random, used: set[str]) -> tuple[Category, str, int
 
 
 def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
-    v1plus = version in ("v1", "v2", "v3")
+    v1plus = version in ("v1", "v2", "v3", "v3a")
     if v1plus and rng.random() < 0.30:
         return build_hard_negative(rng)
     if rng.random() < 0.15:
@@ -393,9 +393,9 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
     used: set[str] = set()
     # v3: a split can sit on any item of a multi-item message (v0-v2 only split single items,
     # so the model learned "split => nothing else in the message")
-    split_at = rng.randrange(n_items) if version == "v3" and n_items > 1 and rng.random() < 0.25 else None
+    split_at = rng.randrange(n_items) if version in ("v3", "v3a") and n_items > 1 and rng.random() < 0.25 else None
     for i in range(n_items):
-        if version in ("v2", "v3"):
+        if version in ("v2", "v3", "v3a"):
             cat, item, lo, hi, how = pick_item_v2(rng, used)
             if how != "plain":
                 ex.kind += f"_{how}"
@@ -449,7 +449,8 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
         segs += [(" ", None), (date.span, ("date", None))]
     if rng.random() < 0.15:
         segs.append((rng.choice(SUFFIXES), None))
-    if version == "v3" and rng.random() < 0.12:
+    # v3a = v3 without mixed messages (ablation); same random stream, so everything else is identical
+    if version in ("v3", "v3a") and rng.random() < (0.12 if version == "v3" else 0.0):
         # v3: own spend next to money that isn't the writer's spend; only the spend is labelled
         neg = build_hard_negative(rng, MIXABLE, prefix=False)
         sep = [(rng.choice([", ", " aur ", ", aur ", "\n", ". ", " and "]), None)]
@@ -534,7 +535,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-n", type=int, default=2000)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", type=Path, default=None)
-    p.add_argument("--version", default="v0", choices=["v0", "v1", "v2", "v3"])
+    p.add_argument("--version", default="v0", choices=["v0", "v1", "v2", "v3", "v3a"])
     a = p.parse_args(argv)
     model = json.loads(NOISE.read_text()) if NOISE.exists() else {}
     records, stats = generate(a.n, a.seed, model, a.version)
