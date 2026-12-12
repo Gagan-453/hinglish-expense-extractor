@@ -58,3 +58,16 @@ def test_v2_compound_items_are_one_item_covering_both_things():
     joiners = (" and ", " aur ", " + ", " & ", " ")
     assert all(any(any(j in it["item"] for j in joiners) for it in r["gold"]["items"]) for r in comp)
     assert any("qualified" in r["kind"] for r in recs)
+
+
+def test_v3_splits_any_item_and_mixes_in_non_spend():
+    recs, _ = generate(1500, seed=7, noise_model={}, version="v3")
+    multi_split = [r for r in recs if len(r["gold"]["items"]) > 1
+                   and any(i["split"] for i in r["gold"]["items"])]
+    assert multi_split
+    # a split is not always on the only/last item: some multi-item messages split an earlier item
+    assert any(r["gold"]["items"][-1]["split"] is None for r in multi_split)
+    mixed = [r for r in recs if "_mixed_" in r["kind"]]
+    assert mixed and all(r["gold"]["is_expense"] for r in mixed)
+    for r in mixed:                     # the "not mine" clause adds an amount that is not labelled
+        assert not ungrounded_spans(r["text"], Extraction.model_validate(r["gold"]))

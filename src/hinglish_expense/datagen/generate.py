@@ -324,8 +324,12 @@ class Example:
     kind: str = ""
 
 
-def build_hard_negative(rng: random.Random) -> Example:
-    kind = rng.choice(list(HARD_NEGATIVES))
+# v3: "not mine" clauses that can sit next to a real expense in one message
+MIXABLE = ["other_paid", "received", "loan", "price", "plan", "request"]
+
+
+def build_hard_negative(rng: random.Random, kinds: list[str] | None = None, prefix: bool = True) -> Example:
+    kind = rng.choice(kinds or list(HARD_NEGATIVES))
     tpl = rng.choice(HARD_NEGATIVES[kind])
     cat = rng.choices(list(CATEGORY_WEIGHTS), weights=list(CATEGORY_WEIGHTS.values()))[0]
     item, lo, hi, _ = rng.choices(ITEMS[cat], weights=[w for *_, w in ITEMS[cat]])[0]
@@ -333,7 +337,7 @@ def build_hard_negative(rng: random.Random) -> Example:
     fills = {"A": [(before + span + after, None)], "I": [(item, None)], "N": [(rng.choice(NAMES), None)],
              "T": [(str(rng.randint(2, 12)), None)], "R": [(str(rng.randint(101, 9999)), None)]}
     segs = _segments(tpl, fills)
-    if rng.random() < 0.2:
+    if prefix and rng.random() < 0.2:
         segs = [(rng.choice(CHAT_PREFIXES + PREFIXES[:2]), None)] + segs
     return Example(segs, False, kind=f"neg_{kind}")
 
@@ -373,7 +377,8 @@ def pick_item_v2(rng: random.Random, used: set[str]) -> tuple[Category, str, int
 
 
 def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
-    if version in ("v1", "v2") and rng.random() < 0.30:
+    v1plus = version in ("v1", "v2", "v3")
+    if v1plus and rng.random() < 0.30:
         return build_hard_negative(rng)
     if rng.random() < 0.15:
         tpl = rng.choice(NOT_EXPENSE)
@@ -386,8 +391,11 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
     clauses: list[list[Seg]] = []
     ex = Example([], True, kind=f"{n_items}_items" + ("_dated" if date else ""))
     used: set[str] = set()
+    # v3: a split can sit on any item of a multi-item message (v0-v2 only split single items,
+    # so the model learned "split => nothing else in the message")
+    split_at = rng.randrange(n_items) if version == "v3" and n_items > 1 and rng.random() < 0.25 else None
     for i in range(n_items):
-        if version == "v2":
+        if version in ("v2", "v3"):
             cat, item, lo, hi, how = pick_item_v2(rng, used)
             if how != "plain":
                 ex.kind += f"_{how}"
@@ -402,11 +410,11 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
         before, span, after = render_amount(amount, rng)
         a_segs: list[Seg] = ([(before, None)] if before else []) + [(span, ("amount", i))] + \
                             ([(after, None)] if after else [])
-        pool = CLAUSES + EN_CLAUSES * 2 if version in ("v1", "v2") else CLAUSES
+        pool = CLAUSES + EN_CLAUSES * 2 if v1plus else CLAUSES
         templates = [t for t in pool if not ("bill" in t and "bill" in item)]
         clause = _segments(rng.choice(templates), {"A": a_segs, "I": [(item, ("item", i))]})
         share = Decimal(amount)
-        if n_items == 1 and rng.random() < 0.1:
+        if (n_items == 1 and rng.random() < 0.1) or i == split_at:
             tpl, includes_me, rng_people = rng.choice(SPLITS)
             if rng_people is None:
                 people_span, total = "aadha aadha", 2
@@ -427,7 +435,7 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
 
     segs: list[Seg] = []
     if rng.random() < 0.15:
-        segs.append((rng.choice(PREFIXES + CHAT_PREFIXES if version in ("v1", "v2") else PREFIXES), None))
+        segs.append((rng.choice(PREFIXES + CHAT_PREFIXES if v1plus else PREFIXES), None))
     if date and rng.random() < 0.75:
         # "28 dec 2549 ka jeans" reads like a year: separate numeric dates from the amount
         sep = ", " if date.span[0].isdigit() else " "
@@ -441,6 +449,12 @@ def build(ref: dt.date, rng: random.Random, version: str = "v0") -> Example:
         segs += [(" ", None), (date.span, ("date", None))]
     if rng.random() < 0.15:
         segs.append((rng.choice(SUFFIXES), None))
+    if version == "v3" and rng.random() < 0.12:
+        # v3: own spend next to money that isn't the writer's spend; only the spend is labelled
+        neg = build_hard_negative(rng, MIXABLE, prefix=False)
+        sep = [(rng.choice([", ", " aur ", ", aur ", "\n", ". ", " and "]), None)]
+        segs = neg.segments + sep + segs if rng.random() < 0.6 else segs + sep + neg.segments
+        ex.kind += "_mixed_" + neg.kind.removeprefix("neg_")
     ex.segments = segs
     return ex
 
@@ -520,7 +534,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-n", type=int, default=2000)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", type=Path, default=None)
-    p.add_argument("--version", default="v0", choices=["v0", "v1", "v2"])
+    p.add_argument("--version", default="v0", choices=["v0", "v1", "v2", "v3"])
     a = p.parse_args(argv)
     model = json.loads(NOISE.read_text()) if NOISE.exists() else {}
     records, stats = generate(a.n, a.seed, model, a.version)

@@ -33,9 +33,15 @@ VERSIONS = {
     # v2 = v1 + multi-word and shared-amount items (the main item error of the v1 model on real data)
     "v2": [_SYN / "template_v1_seed11.jsonl", _SYN / "llm_write_v1_seed21.jsonl", _SYN / "template_v0_seed1.jsonl",
            _SYN / "template_v2_seed31.jsonl"],
+    # v3 = v2 + splits on any item of a multi-item message, and own spend mixed with money that isn't
+    # (both scored 0-1/10 on the probe set; neither pattern existed in v2)
+    "v3": [_SYN / "template_v1_seed11.jsonl", _SYN / "llm_write_v1_seed21.jsonl", _SYN / "template_v0_seed1.jsonl",
+           _SYN / "template_v2_seed31.jsonl", _SYN / "template_v3_seed41.jsonl"],
 }
 SOURCES = VERSIONS["v1"]
-REAL = [ROOT / "data/private/wild_labeled.jsonl", ROOT / "data/human/labeled.jsonl"]
+# Never train on these: the real sets, plus the probe set (kept unseen so it stays a fair diagnostic)
+REAL = [ROOT / "data/private/wild_labeled.jsonl", ROOT / "data/human/labeled.jsonl",
+        ROOT / "data/probes/probes_v1.jsonl"]
 OUT_DIR = ROOT / "data/train"
 VAL_FRACTION = 0.05
 
@@ -108,16 +114,48 @@ def build(sources: list[Path], real: list[Path], out: Path) -> Counter:
     return stats
 
 
+LORA_YAML = """# Same LoRA recipe as the Colab notebook: rank 16, alpha 32 (scale 2), dropout 0.05, all linear projections.
+lora_parameters:
+  rank: 16
+  scale: 2.0
+  dropout: 0.05
+  keys: ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj", "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
+# 2 epochs = {n}*2/16 = {steps} optimizer steps (effective batch 16); 3% warmup, cosine decay.
+lr_schedule:
+  name: cosine_decay
+  warmup: {warm}
+  arguments: [2.0e-4, {decay}, 0.0]
+"""
+
+
+def write_mlx(sft: Path, out_dir: Path, epochs: int = 2, batch: int = 16) -> None:
+    """MLX-LM wants train.jsonl / valid.jsonl of {"messages"} plus a config with the LR schedule."""
+    rows = [json.loads(l) for l in sft.read_text().splitlines() if l]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, split in (("train", "train"), ("valid", "val")):
+        part = [r for r in rows if r["split"] == split]
+        (out_dir / f"{name}.jsonl").write_text("".join(json.dumps({"messages": r["messages"]}, ensure_ascii=False)
+                                                       + "\n" for r in part))
+    n = sum(r["split"] == "train" for r in rows)
+    steps = n * epochs // batch
+    warm = round(steps * 0.03)
+    (out_dir / "lora.yaml").write_text(LORA_YAML.format(n=n, steps=steps, warm=warm, decay=steps - warm))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m hinglish_expense.train.prepare")
     p.add_argument("--version", default="v1", choices=list(VERSIONS))
     p.add_argument("--out", type=Path)
+    p.add_argument("--mlx", type=Path, help="also write an MLX-LM training folder here")
     a = p.parse_args(argv)
     out = a.out or OUT_DIR / f"sft_{a.version}.jsonl"
     stats = build(VERSIONS[a.version], REAL, out)
     print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
     for k, v in sorted(stats.items()):
         print(f"  {k:32} {v}")
+    if a.mlx:
+        write_mlx(out, a.mlx)
+        print(f"wrote {a.mlx}/train.jsonl, valid.jsonl, lora.yaml")
 
 
 if __name__ == "__main__":

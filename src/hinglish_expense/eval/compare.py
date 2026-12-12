@@ -1,6 +1,9 @@
 """Paired comparison of two runs on the same messages.
 
-    uv run python -m hinglish_expense.eval.compare <run_a.json> <run_b.json>
+    uv run python -m hinglish_expense.eval.compare <run_a.json> <run_b.json> [--split test]
+
+``--split`` keeps only the dev or test messages of the human split (label.split_of): errors are
+studied on dev, so claims about a change made from those errors must be checked on test.
 
 Two models scored on the same messages should be compared message by message: most messages
 are easy for both, so the *difference* is far less noisy than either score. This resamples
@@ -47,11 +50,15 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m hinglish_expense.eval.compare")
     p.add_argument("a", type=Path)
     p.add_argument("b", type=Path)
+    p.add_argument("--split", choices=["dev", "test"])
     a = p.parse_args(argv)
     name_a, pa = load(a.a)
     name_b, pb = load(a.b)
     ids = sorted(set(pa) & set(pb))
-    print(f"A = {name_a}\nB = {name_b}\nn = {len(ids)} shared messages")
+    if a.split:
+        from ..label import split_of
+        ids = [i for i in ids if split_of(i) == a.split]
+    print(f"A = {name_a}\nB = {name_b}\nn = {len(ids)} shared messages" + (f" ({a.split} split)" if a.split else ""))
     for metric in ("exact", "is_expense"):
         r = paired(outcomes(pa, ids, metric), outcomes(pb, ids, metric))
         print(f"  {metric:10} A {r['a']:.3f}  B {r['b']:.3f}  A-B {r['diff']:+.3f}  "
