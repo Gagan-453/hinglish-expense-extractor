@@ -170,6 +170,11 @@ organised. Updated as new concepts appear in later phases.
 - **Replication / replica run**: re-running one setting with only one thing changed to remove a
   confound. We retrained v1 with MLX: it scored 0.75 vs Colab's 0.74, so the tool doesn't matter
   and any v1 → v2 difference is about the data.
+- **Probe (challenge) set**: a small set of hand-written tricky examples aimed at suspected weak
+  spots. Good for *finding* problems; bad for *proving* a fix, because data built to fix the probes
+  improves the probes by construction.
+- **Goodhart's law**: "when a measure becomes a target, it stops being a good measure." Data v3
+  raised the probe score 0.71 → 0.91 while real accuracy fell 0.82 → 0.75.
 - **Clean benchmark**: timing models one at a time with nothing else using the GPU, after a few
   warm-up calls. Timings taken while other jobs run are not comparable.
 
