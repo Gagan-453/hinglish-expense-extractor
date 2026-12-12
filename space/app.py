@@ -5,6 +5,7 @@ The fine-tuned model only copies spans; the project's resolver turns them into a
 
 import datetime as dt
 import json
+import os
 import time
 import urllib.request
 
@@ -15,6 +16,7 @@ from hinglish_expense.grounding import ungrounded_spans
 from hinglish_expense.resolve import resolve
 
 URL = "http://127.0.0.1:8088"
+HARDWARE = os.environ.get("HARDWARE", "CPU")  # shown next to the timing
 extractor = LLMExtractor("llm:llama3.2-3b-v2+ft", URL, timeout=120)
 
 EXAMPLES = [
@@ -69,7 +71,7 @@ def run(text: str, sent_on: str):
     bad = ungrounded_spans(text, ext)
     if bad:
         verdict += f" Warning: spans not found in the message: {bad}."
-    verdict += f"  ({ms:.0f} ms on a free 2-vCPU CPU)"
+    verdict += f"  ({ms:.0f} ms, {HARDWARE})"
     return verdict, rows, json.dumps(json.loads(ext.model_dump_json(exclude_none=True)), indent=1)
 
 
