@@ -81,6 +81,7 @@ and own spend mixed with someone else's money (1/8). Data v3 added both patterns
 | data v2 | 0.71 | **0.82** | **0.79** |
 | data v3 | **0.91** (splits 10/10, mixed 5/8) | 0.75 | 0.72 |
 | data v3a (split fix only) | 0.82 (splits 10/10, mixed 1/8) | **0.84** | **0.83** |
+| data v3b (v3a + 5% mixed, clear kinds only) | **0.85** (splits 10/10, mixed 5/8) | 0.78 | 0.74 |
 
 v3 vs v2 on real messages: −0.07 (CI −0.15 to +0.01); 4 messages gained, 10 lost, more errors of
 every type. The probes measured what was added, so they improved by construction; the real
@@ -92,6 +93,16 @@ The ablation v3a keeps only the split fix and drops the mixed messages. It fixes
 "ignore the other person's money inside a spend message" made the model drop real spends too.
 The gain over v2 is within noise (CI −0.08 to +0.03), so the claim is "fixes splits at no cost",
 not "more accurate". **v3a is now the served model** (D32); mixed messages stay an open gap.
+
+A gentler retry, v3b, added mixed messages to only 5% of template messages (not 12%), and only the
+clearest "not mine" kinds (someone else paid, money received, a loan). It still learned the probe
+pattern (mixed 1/8 → 5/8) and still lost on real messages: 0.78 vs v3a's 0.84 (10 lost, 4 gained;
+CI −0.01 to +0.15), with false alarms up from 6 to 11. Even a small dose of this synthetic pattern
+makes the model worse at deciding what counts as the writer's spend in real chats. The likely reason:
+the template clauses ("Rahul ne 500 diye") are cleaner than real mixed messages, so the model learns
+a surface cue that fires on real messages where it shouldn't. Each version is one training run, so
+part of the gap could be run-to-run noise. Fixing mixed messages needs more realistic training text
+(e.g. the label-first LLM writer), not more templates. v3a stays served (D33).
 
 ## Remaining errors (Llama-3B + LoRA, 16 of 89 wrong)
 
