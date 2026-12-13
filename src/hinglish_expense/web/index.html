@@ -19,6 +19,7 @@
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   header { display: flex; align-items: center; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--line); }
@@ -79,6 +80,24 @@
   td .src { color: var(--muted); font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
   td button { padding: 1px 7px; font-size: 12px; color: var(--muted); }
   .empty-state { color: var(--muted); padding: 18px 0; text-align: center; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px 8px; color: var(--muted); font-weight: 550; }
+  .tab.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .file { display: block; border: 1.5px dashed var(--line); border-radius: 10px; padding: 16px; text-align: center; cursor: pointer; color: var(--muted); }
+  .file:hover { border-color: var(--accent); color: var(--ink); }
+  .file input { display: none; }
+  .form { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .form select, .form input { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-width: 0; }
+  .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 14px 0 6px; }
+  .progress div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .review { margin-top: 10px; }
+  .spacer { flex: 1; }
+  .cand { display: grid; grid-template-columns: 22px 1fr; gap: 8px; animation: none; }
+  .cand input { margin-top: 4px; }
+  .cand.off { opacity: .5; }
+  .when { color: var(--muted); font-size: 12px; }
+  .err { color: var(--bad); font-size: 13.5px; margin-top: 8px; }
   .month { display: flex; gap: 6px; align-items: center; }
   .month b { min-width: 130px; text-align: center; }
   .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: s 0.7s linear infinite; vertical-align: -2px; }
@@ -100,13 +119,50 @@
 
 <main>
   <section class="card">
-    <h2>Log an expense</h2>
-    <textarea id="text" placeholder="Type it the way you'd text a friend, e.g. kal raat dinner 1.2k, 4 logo mein split" autofocus></textarea>
-    <div class="row" style="margin-top:8px">
-      <button class="primary" id="send">Log</button>
-      <span class="hint">Enter to send · Shift+Enter for a new line</span>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="type" role="tab">Type a message</button>
+      <button class="tab" data-tab="import" role="tab">Import a chat</button>
     </div>
-    <div class="chips" id="chips"></div>
+
+    <div id="pane-type">
+      <textarea id="text" placeholder="Type it the way you'd text a friend, e.g. kal raat dinner 1.2k, 4 logo mein split" autofocus></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="send">Log</button>
+        <span class="hint">Enter to send · Shift+Enter for a new line</span>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div id="pane-import" hidden>
+      <p class="hint" style="margin-top:0">
+        WhatsApp: open the chat › ⋮ › More › <b>Export chat › Without media</b> (.txt or .zip).
+        Telegram Desktop: chat › ⋮ › <b>Export chat history</b> › JSON.
+        The file is read on this machine only.
+      </p>
+      <label class="file"><input type="file" id="file" accept=".txt,.zip,.json"><span id="fileLabel">Choose an export file…</span></label>
+      <div id="importSetup" hidden>
+        <div class="note" id="fileInfo"></div>
+        <div class="form">
+          <label>Whose expenses<select id="sender"></select></label>
+          <label>From<input type="date" id="since"></label>
+          <label>To<input type="date" id="until"></label>
+        </div>
+        <div class="row"><button class="primary" id="scan">Find expenses</button><span class="hint" id="scanHint"></span></div>
+      </div>
+      <div id="importRun" hidden>
+        <div class="progress"><div id="bar"></div></div>
+        <div class="row" style="justify-content:space-between">
+          <span class="hint" id="progressText"></span>
+          <button id="cancel">Stop</button>
+        </div>
+        <div class="row review" id="reviewBar" hidden>
+          <label class="hint"><input type="checkbox" id="all" checked> all</label>
+          <span class="spacer"></span>
+          <button class="primary" id="commit">Save selected</button>
+        </div>
+      </div>
+    </div>
+
     <div class="legend">
       What the model copied:
       <span style="--c: var(--amount-b)">amount</span>
@@ -115,6 +171,7 @@
       <span style="--c: var(--split-b)">split</span>
     </div>
     <div class="results" id="results"></div>
+    <div class="results" id="candidates" hidden></div>
   </section>
 
   <section class="card">
@@ -276,6 +333,128 @@ $("send").onclick = send;
 $("text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 $("prev").onclick = () => shiftMonth(-1);
 $("next").onclick = () => shiftMonth(1);
+// ---------------------------------------------------------------- tabs
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
+  const imp = t.dataset.tab === "import";
+  $("pane-type").hidden = imp; $("pane-import").hidden = !imp;
+  $("results").hidden = imp; $("candidates").hidden = !imp;
+});
+
+// ---------------------------------------------------------------- import a chat export
+let upload = null, job = null, cands = [], poll = null;
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fmtDate = iso => new Date(iso + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const fmtWhen = iso => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  try { return await r.json(); } catch { return { error: `server error ${r.status}` }; }
+}
+
+function showErr(msg) {
+  let e = $("importErr");
+  if (!e) { e = document.createElement("div"); e.id = "importErr"; e.className = "err"; $("pane-import").append(e); }
+  e.textContent = msg || "";
+}
+
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  showErr("");
+  $("fileLabel").textContent = `Reading ${f.name}…`;
+  const buf = new Uint8Array(await f.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  const r = await post("/api/import/inspect", { filename: f.name, data: btoa(bin) });
+  $("file").value = "";
+  if (r.error) { $("fileLabel").textContent = "Choose an export file…"; $("importSetup").hidden = true; return showErr(r.error); }
+  upload = r.upload;
+  $("fileLabel").textContent = `${f.name} · choose another`;
+  $("fileInfo").textContent = `${r.messages.toLocaleString("en-IN")} messages from ${r.senders.length} people, ${fmtDate(r.first)} – ${fmtDate(r.last)}`;
+  $("sender").innerHTML = r.senders.map(s => `<option value="${esc(s.name)}">${esc(s.name)} (${s.count.toLocaleString("en-IN")})</option>`).join("");
+  for (const id of ["since", "until"]) { $(id).min = r.first; $(id).max = r.last; }
+  const d = new Date(r.last + "T00:00"); d.setDate(d.getDate() - 30);
+  $("since").value = isoDay(d) < r.first ? r.first : isoDay(d);
+  $("until").value = r.last;
+  $("scanHint").textContent = "Only messages that mention money go to the model.";
+  $("importSetup").hidden = false; $("importRun").hidden = true; $("candidates").innerHTML = "";
+};
+
+$("scan").onclick = async () => {
+  showErr("");
+  const r = await post("/api/import/scan", { upload, sender: $("sender").value, since: $("since").value, until: $("until").value });
+  if (r.error) return showErr(r.error);
+  job = r.id; cands = [];
+  $("candidates").innerHTML = "";
+  $("importRun").hidden = false; $("reviewBar").hidden = true; $("cancel").hidden = false; $("scan").disabled = true;
+  update(r);
+  clearInterval(poll); poll = setInterval(tick, 700);
+};
+
+$("cancel").onclick = () => post("/api/import/cancel", { job });
+
+async function tick() {
+  const r = await (await fetch(`/api/import/status?job=${job}&since=${cands.length}`)).json();
+  if (r.error) { clearInterval(poll); return showErr(r.error); }
+  update(r);
+}
+
+function candHtml(c) {
+  const ok = c.expenses.length && !c.duplicate;
+  const recs = c.expenses.map(e => `<div class="rec"><span class="amt">${money(e.my_share)}</span>${e.my_share !== e.amount ? ` <span class="note">of ${money(e.amount)}</span>` : ""}
+      <span>${esc(e.item)}</span><span class="tag">${e.category}</span><span class="note">${fmtDate(e.date)}</span></div>`).join("")
+    + c.failed.map(f => `<div class="flag">Couldn't read the amount "${esc(f.amount)}" for ${esc(f.item)}</div>`).join("")
+    + (c.duplicate ? `<div class="note">already saved</div>` : "");
+  return `<div class="result cand${ok ? "" : " off"}"><input type="checkbox" data-cid="${c.cid}" ${ok ? "checked" : "disabled"}>
+    <div><div class="when">${fmtWhen(c.when)}</div><div class="msg">${highlight(c.text, c.spans)}</div>${recs}</div></div>`;
+}
+
+function update(r) {
+  for (const c of r.candidates) { cands.push(c); $("candidates").insertAdjacentHTML("beforeend", candHtml(c)); }
+  $("bar").style.width = (r.total ? 100 * r.done / r.total : 100) + "%";
+  if (r.state === "running") {
+    $("progressText").textContent = `Reading ${r.done} of ${r.total} messages that mention money… ${cands.length} with expenses`;
+    return;
+  }
+  clearInterval(poll);
+  $("cancel").hidden = true; $("scan").disabled = false;
+  $("progressText").textContent = `${r.state === "cancelled" ? "Stopped" : "Done"}: ${cands.length} messages with expenses · ` +
+    `${r.not_expense} talk about money that isn't your spend · ${r.skipped_no_money} don't mention money`;
+  cands.sort((a, b) => a.when.localeCompare(b.when));
+  $("candidates").innerHTML = cands.map(candHtml).join("") || `<div class="empty-state">No expenses found in these messages.</div>`;
+  $("reviewBar").hidden = !cands.some(c => c.expenses.length && !c.duplicate);
+  $("all").checked = true;
+  refreshCommit();
+}
+
+function refreshCommit() {
+  const boxes = [...document.querySelectorAll("#candidates input[data-cid]")];
+  boxes.forEach(b => b.closest(".cand").classList.toggle("off", !b.checked));
+  const on = boxes.filter(b => b.checked).map(b => cands.find(c => c.cid === Number(b.dataset.cid)));
+  const sum = on.flatMap(c => c.expenses).reduce((t, e) => t + Number(e.my_share), 0);
+  $("commit").textContent = `Save ${on.length} message${on.length === 1 ? "" : "s"} · ${money(sum)}`;
+  $("commit").disabled = !on.length;
+}
+
+$("candidates").addEventListener("change", e => { if (e.target.dataset.cid) refreshCommit(); });
+$("all").onchange = () => {
+  document.querySelectorAll("#candidates input[data-cid]:not(:disabled)").forEach(b => b.checked = $("all").checked);
+  refreshCommit();
+};
+
+$("commit").onclick = async () => {
+  const boxes = [...document.querySelectorAll("#candidates input[data-cid]:checked")];
+  const r = await post("/api/import/commit", { job, ids: boxes.map(b => Number(b.dataset.cid)) });
+  if (r.error) return showErr(r.error);
+  boxes.forEach(b => { b.checked = false; b.disabled = true; b.closest(".cand").querySelector(".msg").insertAdjacentHTML("afterend", '<div class="tag" style="display:inline-block;margin-bottom:4px">saved</div>'); });
+  $("reviewBar").hidden = true;
+  $("progressText").textContent = `Saved ${r.added} message${r.added === 1 ? "" : "s"}` + (r.duplicates ? ` (${r.duplicates} were already saved)` : "") + ". They're in the dashboard under the month they were sent.";
+  const last = cands.filter(c => c.expenses.length).map(c => c.expenses[0].date).sort().pop();
+  if (last) month = last.slice(0, 7);
+  await load();
+};
+
 // ?q=<message> pre-fills and sends it: handy for demo links
 const q = new URLSearchParams(location.search).get("q");
 load().then(() => { if (q) { $("text").value = q; history.replaceState(null, "", "/"); send(); } });

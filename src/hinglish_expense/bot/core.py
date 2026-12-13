@@ -97,8 +97,8 @@ class Bot:
             return self.store.export_csv(user)
         return self.log(user, text, received)
 
-    def record(self, user: str, text: str, received: dt.datetime) -> Outcome:
-        """Run one message through model + resolver and store what it logs. Shared by chat and web."""
+    def analyse(self, text: str, received: dt.datetime) -> Outcome:
+        """Model + resolver for one message, without storing anything. Dates resolve against ``received``."""
         try:
             ext = self.extractor.extract(text)
         except Exception:
@@ -108,9 +108,15 @@ class Bot:
         if not ext.is_expense:
             return Outcome("not_expense", ext)
         res = resolve(ext, received.date())
-        entry = self.store.add(user, text, received, res.expenses) if res.expenses else None
-        status = "logged" if res.expenses else "no_amount"
-        return Outcome(status, ext, res.expenses, [(i.amount, i.item) for i, _ in res.failed], entry)
+        return Outcome("logged" if res.expenses else "no_amount", ext, res.expenses,
+                       [(i.amount, i.item) for i, _ in res.failed])
+
+    def record(self, user: str, text: str, received: dt.datetime) -> Outcome:
+        """analyse() and store what it logs. Shared by chat and web."""
+        o = self.analyse(text, received)
+        if o.expenses:
+            o.entry = self.store.add(user, text, received, o.expenses)
+        return o
 
     def log(self, user: str, text: str, received: dt.datetime) -> str:
         today = received.date()

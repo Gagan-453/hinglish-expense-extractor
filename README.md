@@ -88,7 +88,7 @@ Every decision and its reason is logged in [PLAN.md](PLAN.md); terms are explain
 
 ```bash
 uv sync
-uv run pytest                      # 213 tests
+uv run pytest                      # 215 tests
 
 # make a synthetic set (data files are generated, not committed)
 uv run python -m hinglish_expense.datagen.generate --version v0 --seed 1
@@ -102,7 +102,9 @@ uv run python -m hinglish_expense.baselines.llm try --model "llama3.2-3b-v3a+ft"
 ```
 
 **Expense app** (log messages, see what the model copied, month totals by category and day, fix
-categories, export CSV): `scripts/web.sh`, then open http://127.0.0.1:8000. It runs on this machine
+categories, export CSV): `scripts/web.sh`, then open http://127.0.0.1:8000. **Import a chat**: upload
+a WhatsApp export (.txt/.zip) or Telegram Desktop JSON, pick your name and a date range, and it finds
+the expenses in your messages (dated from when each was sent) for you to tick and save. It runs on this machine
 only and shares its database with the chat bot ([docs/bot.md](docs/bot.md): terminal, Telegram,
 WhatsApp), so expenses sent from a phone show up in it.
 

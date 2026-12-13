@@ -108,3 +108,8 @@ class Store:
         with self.db:
             return self.db.execute("UPDATE expenses SET category = ? WHERE id = ? AND user = ?",
                                    (category, expense_id, user)).rowcount > 0
+
+    def has_entry(self, user: str, text: str, received: dt.datetime) -> bool:
+        """True if this exact message was already logged (so a chat can be imported twice safely)."""
+        return self.db.execute("SELECT 1 FROM entries WHERE user = ? AND text = ? AND received = ?",
+                               (user, text, received.isoformat(timespec="seconds"))).fetchone() is not None

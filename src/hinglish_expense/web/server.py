@@ -6,10 +6,17 @@
     DELETE /api/entries/<id>      remove a logged message and its expenses
     PATCH  /api/expenses/<id>     {"category"} fix a category
     GET    /api/export.csv        everything, as CSV
+    POST   /api/import/inspect {"filename", "data" (base64)}   parse a chat export: senders, dates
+    POST   /api/import/scan   {"upload", "sender", "since", "until"?}   start scanning (background)
+    GET    /api/import/status?job=<id>&since=<n>                progress + new candidates
+    POST   /api/import/cancel {"job"}
+    POST   /api/import/commit {"job", "ids": [...]}             store the ticked candidates
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import datetime as dt
 import json
 import re
@@ -20,6 +27,7 @@ from pathlib import Path
 
 from ..bot.core import FLAG_NOTES, IST, Bot
 from ..schema import Category, Extraction
+from .importer import ChatImportError, Importer
 
 PAGE = Path(__file__).with_name("index.html")
 STATUS_TEXT = {
@@ -84,21 +92,41 @@ def state(bot: Bot, user: str, month: str | None) -> dict:
     }
 
 
+MAX_UPLOAD = 60_000_000         # bytes of JSON; a WhatsApp export of years of chat is a few MB
+
+
+def _query(query: str) -> dict[str, str]:
+    from urllib.parse import parse_qs
+    return {k: v[0] for k, v in parse_qs(query).items()}
+
+
 def make_handler(bot: Bot, user: str):
+    importer = Importer(bot, user)
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             path, _, query = self.path.partition("?")
             if path == "/":
                 return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             if path == "/api/state":
-                month = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("month")
-                return self._json(200, state(bot, user, month))
+                return self._json(200, state(bot, user, _query(query).get("month")))
+            if path == "/api/import/status":
+                q = _query(query)
+                job = importer.jobs.get(q.get("job", ""))
+                if not job:
+                    return self._json(404, {"error": "no such scan"})
+                return self._json(200, job.view(int(q.get("since", "0") or 0)))
             if path == "/api/export.csv":
                 return self._send(200, bot.store.export_csv(user).encode(), "text/csv; charset=utf-8",
                                   {"Content-Disposition": 'attachment; filename="expenses.csv"'})
             self._json(404, {"error": "not found"})
 
         def do_POST(self):
+            if self.path.startswith("/api/import/"):
+                try:
+                    return self._import(self.path.removeprefix("/api/import/"))
+                except ChatImportError as e:
+                    return self._json(400, {"error": str(e)})
             if self.path != "/api/log":
                 return self._json(404, {"error": "not found"})
             text = str(self._body().get("text", "")).strip()[:1000]
@@ -116,6 +144,31 @@ def make_handler(bot: Bot, user: str):
                 "failed": [{"amount": a, "item": i} for a, i in o.failed],
             })
 
+        def _import(self, action: str) -> None:
+            b = self._body(MAX_UPLOAD if action == "inspect" else 100_000)
+            if action == "inspect":
+                try:
+                    data = base64.b64decode(b.get("data", ""), validate=True)
+                except (binascii.Error, ValueError):
+                    raise ChatImportError("couldn't read the file") from None
+                return self._json(200, importer.inspect(str(b.get("filename", "")), data))
+            if action == "scan":
+                try:
+                    since = dt.date.fromisoformat(b.get("since", ""))
+                    until = dt.date.fromisoformat(b["until"]) if b.get("until") else None
+                except ValueError:
+                    raise ChatImportError("dates must be YYYY-MM-DD") from None
+                job = importer.scan(str(b.get("upload", "")), str(b.get("sender", "")), since, until)
+                return self._json(200, job.view())
+            if action == "cancel":
+                if job := importer.jobs.get(str(b.get("job", ""))):
+                    job.cancel.set()
+                return self._json(200, {"ok": True})
+            if action == "commit":
+                ids = [int(i) for i in b.get("ids", []) if isinstance(i, int)]
+                return self._json(200, importer.commit(str(b.get("job", "")), ids))
+            self._json(404, {"error": "not found"})
+
         def do_DELETE(self):
             m = re.fullmatch(r"/api/entries/(\d+)", self.path)
             ok = bool(m) and bot.store.delete_entry(user, int(m.group(1)))
@@ -129,10 +182,12 @@ def make_handler(bot: Bot, user: str):
             ok = bot.store.set_category(user, int(m.group(1)), cat)
             self._json(200 if ok else 404, {"ok": ok})
 
-        def _body(self) -> dict:
+        def _body(self, limit: int = 100_000) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
+            if n > limit:
+                raise ChatImportError(f"too large ({n // 1_000_000} MB)")
             try:
-                body = json.loads(self.rfile.read(min(n, 100_000)) or b"{}")
+                body = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return {}
             return body if isinstance(body, dict) else {}
