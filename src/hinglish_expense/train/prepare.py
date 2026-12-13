@@ -40,6 +40,9 @@ VERSIONS = {
     # v3a = v3 without the mixed messages: v3 lost 0.07 on real data, this finds which half did it
     "v3a": [_SYN / "template_v1_seed11.jsonl", _SYN / "llm_write_v1_seed21.jsonl", _SYN / "template_v0_seed1.jsonl",
             _SYN / "template_v2_seed31.jsonl", _SYN / "template_v3a_seed41.jsonl"],
+    # v3b = v3a's split fix + gentler mixed messages (5%, only other-paid / received / loan)
+    "v3b": [_SYN / "template_v1_seed11.jsonl", _SYN / "llm_write_v1_seed21.jsonl", _SYN / "template_v0_seed1.jsonl",
+            _SYN / "template_v2_seed31.jsonl", _SYN / "template_v3b_seed41.jsonl"],
 }
 SOURCES = VERSIONS["v1"]
 # Never train on these: the real sets, plus the probe set (kept unseen so it stays a fair diagnostic)

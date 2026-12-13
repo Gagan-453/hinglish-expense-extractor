@@ -71,3 +71,11 @@ def test_v3_splits_any_item_and_mixes_in_non_spend():
     assert mixed and all(r["gold"]["is_expense"] for r in mixed)
     for r in mixed:                     # the "not mine" clause adds an amount that is not labelled
         assert not ungrounded_spans(r["text"], Extraction.model_validate(r["gold"]))
+
+
+def test_v3b_mixes_less_and_only_clear_non_spend():
+    v3, _ = generate(1500, seed=7, noise_model={}, version="v3")
+    v3b, _ = generate(1500, seed=7, noise_model={}, version="v3b")
+    mixed = [r for r in v3b if "_mixed_" in r["kind"]]
+    assert 0 < len(mixed) < sum("_mixed_" in r["kind"] for r in v3)
+    assert {r["kind"].split("_mixed_")[1] for r in mixed} <= {"other_paid", "received", "loan"}
