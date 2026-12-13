@@ -84,3 +84,27 @@ class Store:
         for r in rows:
             lines.append(",".join('"' + str(x).replace('"', '""') + '"' if "," in str(x) else str(x) for x in r))
         return "\n".join(lines) + "\n"
+
+    # --- used by the web app ---
+
+    def entries(self, user: str, n: int = 30) -> list[dict]:
+        """The user's last n messages, newest first, each with the expenses it logged."""
+        heads = self.db.execute("SELECT id, text, received FROM entries WHERE user = ? ORDER BY id DESC LIMIT ?",
+                                (user, n)).fetchall()
+        out = []
+        for eid, text, received in heads:
+            rows = self.db.execute("SELECT id, amount, my_share, item, category, date, flags FROM expenses "
+                                   "WHERE entry_id = ? ORDER BY id", (eid,)).fetchall()
+            out.append({"id": eid, "text": text, "received": received, "expenses": [
+                {"id": i, "amount": a, "my_share": s, "item": it, "category": c, "date": d,
+                 "flags": [f for f in fl.split(",") if f]} for i, a, s, it, c, d, fl in rows]})
+        return out
+
+    def delete_entry(self, user: str, entry_id: int) -> bool:
+        with self.db:
+            return self.db.execute("DELETE FROM entries WHERE id = ? AND user = ?", (entry_id, user)).rowcount > 0
+
+    def set_category(self, user: str, expense_id: int, category: str) -> bool:
+        with self.db:
+            return self.db.execute("UPDATE expenses SET category = ? WHERE id = ? AND user = ?",
+                                   (category, expense_id, user)).rowcount > 0

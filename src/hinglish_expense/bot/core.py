@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import defaultdict
+from dataclasses import dataclass, field
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from ..grounding import ungrounded_spans
 from ..pipeline import Extractor
 from ..resolve import resolve
+from ..schema import Expense, Extraction
 from .store import Store
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -55,6 +57,17 @@ def day_word(d: dt.date, today: dt.date) -> str:
     return d.strftime("%a %d %b") if d.year == today.year else d.strftime("%d %b %Y")
 
 
+@dataclass
+class Outcome:
+    """What happened to one message. status: logged | no_amount | not_expense | ungrounded | error."""
+
+    status: str
+    extraction: Extraction | None = None
+    expenses: list[Expense] = field(default_factory=list)
+    failed: list[tuple[str, str]] = field(default_factory=list)   # (amount span, item) not logged
+    entry: int | None = None
+
+
 class Bot:
     def __init__(self, store: Store, extractor: Extractor):
         self.store, self.extractor = store, extractor
@@ -84,33 +97,45 @@ class Bot:
             return self.store.export_csv(user)
         return self.log(user, text, received)
 
-    def log(self, user: str, text: str, received: dt.datetime) -> str:
-        today = received.date()
+    def record(self, user: str, text: str, received: dt.datetime) -> Outcome:
+        """Run one message through model + resolver and store what it logs. Shared by chat and web."""
         try:
             ext = self.extractor.extract(text)
         except Exception:
-            return "Sorry, I couldn't read that. Try something like: 250 ka petrol"
+            return Outcome("error")
         if ungrounded_spans(text, ext):
-            return "Sorry, I couldn't read that reliably. Try rephrasing."
+            return Outcome("ungrounded", ext)
         if not ext.is_expense:
+            return Outcome("not_expense", ext)
+        res = resolve(ext, received.date())
+        entry = self.store.add(user, text, received, res.expenses) if res.expenses else None
+        status = "logged" if res.expenses else "no_amount"
+        return Outcome(status, ext, res.expenses, [(i.amount, i.item) for i, _ in res.failed], entry)
+
+    def log(self, user: str, text: str, received: dt.datetime) -> str:
+        today = received.date()
+        o = self.record(user, text, received)
+        if o.status == "error":
+            return "Sorry, I couldn't read that. Try something like: 250 ka petrol"
+        if o.status == "ungrounded":
+            return "Sorry, I couldn't read that reliably. Try rephrasing."
+        if o.status == "not_expense":
             return ("Not logged: that doesn't look like something you paid for "
                     "(someone else paying, money received, a price or a plan).")
-        res = resolve(ext, today)
-        if not res.expenses and not res.failed:
+        if not o.expenses and not o.failed:
             return "Not logged: I couldn't find an amount."
         lines = []
-        if res.expenses:
-            self.store.add(user, text, received, res.expenses)
-            lines.append(f"Logged {len(res.expenses)}:" if len(res.expenses) > 1 else "Logged:")
-            for e in res.expenses:
+        if o.expenses:
+            lines.append(f"Logged {len(o.expenses)}:" if len(o.expenses) > 1 else "Logged:")
+            for e in o.expenses:
                 share = money(e.my_share)
                 if e.my_share != e.amount:
                     share += f" (your share of {money(e.amount)})"
                 lines.append(f"• {share} {e.item} · {e.category.value} · {day_word(e.date, today)}")
                 lines += [f"  ! {FLAG_NOTES.get(f, f)}" for f in e.flags]
-        for item, _why in res.failed:
-            lines.append(f"Couldn't read the amount \"{item.amount}\" for {item.item}: not logged.")
-        if res.expenses:
+        for amount, item in o.failed:
+            lines.append(f"Couldn't read the amount \"{amount}\" for {item}: not logged.")
+        if o.expenses:
             lines.append("(reply undo to remove)")
         return "\n".join(lines)
 

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hinglish expense log</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1d1d1b; --muted: #6d6a63; --line: #e4e1d9;
+    --accent: #1f6f5c; --accent-soft: #e3f0ec; --on-accent: #ffffff; --bad: #a8412f;
+    --amount: #d9f0d9; --item: #dbe8fb; --date: #fbecc8; --split: #eadff7;
+    --amount-b: #3f8f3f; --item-b: #3b6fc2; --date-b: #b8862a; --split-b: #7c55b5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --card: #201f1d; --ink: #ecebe6; --muted: #9d9a92; --line: #34322e;
+      --accent: #5cc0a3; --accent-soft: #1f332d; --on-accent: #0f1f1a; --bad: #e0806c;
+      --amount: #23402a; --item: #22324d; --date: #4a3b1c; --split: #372a4a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; gap: 24px; padding: 24px 28px; max-width: 1320px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 16px; } header { padding: 14px 16px; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  textarea { width: 100%; resize: vertical; min-height: 64px; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
+             background: var(--bg); color: var(--ink); font: inherit; }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 6px 12px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 8px 18px; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+  .chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--bg); }
+  .chip:hover { border-color: var(--accent); }
+  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin: 14px 0 6px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+  .results { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .result { border: 1px solid var(--line); border-radius: 10px; padding: 12px; animation: in .25s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+  .msg { font-size: 15px; margin-bottom: 8px; white-space: pre-wrap; word-break: break-word; }
+  mark { color: inherit; border-radius: 4px; padding: 0 2px; border-bottom: 2px solid; }
+  mark.amount { background: var(--amount); border-color: var(--amount-b); }
+  mark.item { background: var(--item); border-color: var(--item-b); }
+  mark.date { background: var(--date); border-color: var(--date-b); }
+  mark.split { background: var(--split); border-color: var(--split-b); }
+  .rec { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; flex-wrap: wrap; }
+  .rec .amt { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .flag { font-size: 12.5px; color: var(--bad); }
+  .note { color: var(--muted); font-size: 13.5px; }
+  .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; color: var(--muted); font-size: 12px; }
+  .meta button { font-size: 12px; padding: 2px 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .kpi .l { color: var(--muted); font-size: 12.5px; }
+  .cats { display: flex; flex-direction: column; gap: 7px; margin-bottom: 20px; }
+  .cat { display: grid; grid-template-columns: 92px 1fr 80px; gap: 10px; align-items: center; font-size: 13.5px; }
+  .bar { height: 10px; border-radius: 5px; background: var(--accent); min-width: 2px; }
+  .cat .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .days { display: flex; align-items: flex-end; gap: 3px; height: 90px; margin-bottom: 4px; }
+  .days div { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 1px; opacity: .85; }
+  .days div.empty { background: var(--line); }
+  .days div.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 11.5px; margin-bottom: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td select { font: inherit; font-size: 12.5px; background: transparent; color: var(--ink); border: 1px solid transparent; border-radius: 6px; padding: 1px 2px; }
+  td select:hover { border-color: var(--line); }
+  td .src { color: var(--muted); font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  td button { padding: 1px 7px; font-size: 12px; color: var(--muted); }
+  .empty-state { color: var(--muted); padding: 18px 0; text-align: center; }
+  .month { display: flex; gap: 6px; align-items: center; }
+  .month b { min-width: 130px; text-align: center; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: s 0.7s linear infinite; vertical-align: -2px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Hinglish expense log</h1>
+    <div class="sub">A fine-tuned 3B model reads the message on this machine; code does the maths.</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="month">
+    <button id="prev" aria-label="Previous month">‹</button><b id="monthName"></b><button id="next" aria-label="Next month">›</button>
+  </div>
+  <a href="/api/export.csv"><button>Export CSV</button></a>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Log an expense</h2>
+    <textarea id="text" placeholder="Type it the way you'd text a friend, e.g. kal raat dinner 1.2k, 4 logo mein split" autofocus></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="send">Log</button>
+      <span class="hint">Enter to send · Shift+Enter for a new line</span>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="legend">
+      What the model copied:
+      <span style="--c: var(--amount-b)">amount</span>
+      <span style="--c: var(--item-b)">item</span>
+      <span style="--c: var(--date-b)">date</span>
+      <span style="--c: var(--split-b)">split</span>
+    </div>
+    <div class="results" id="results"></div>
+  </section>
+
+  <section class="card">
+    <div class="kpis">
+      <div class="kpi"><div class="v" id="total">₹0</div><div class="l">your share this month</div></div>
+      <div class="kpi"><div class="v" id="count">0</div><div class="l">expenses</div></div>
+      <div class="kpi"><div class="v" id="perday">₹0</div><div class="l">per day so far</div></div>
+    </div>
+    <h2>By category</h2>
+    <div class="cats" id="cats"></div>
+    <h2>By day</h2>
+    <div class="days" id="days"></div>
+    <div class="axis" id="axis"></div>
+    <h2>Ledger</h2>
+    <table>
+      <thead><tr><th>Date</th><th>Item</th><th>Category</th><th class="n">Your share</th><th></th></tr></thead>
+      <tbody id="ledger"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const EXAMPLES = [
+  "250 ka petrol, 80 chai",
+  "kal raat dinner 1.2k, 4 logo mein split",
+  "parso uber 340 aur metro 60",
+  "dinner 1.2k, 4 logo mein split. aur 80 ki chai",
+  "Rahul ne 500 ka cab pay kiya",
+  "zomato pe pizza 450 ka hai, order karu?",
+  "mummy ne 2k bheje",
+  "recharge 299 kal",
+];
+const $ = id => document.getElementById(id);
+const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const money = v => "₹" + inr.format(Number(v));
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let S = null, month = null;
+
+function dayWord(iso) {
+  const d = new Date(iso + "T00:00"), t = new Date(S.today + "T00:00");
+  const diff = Math.round((t - d) / 864e5);
+  if (diff === 0) return "today";
+  if (diff === 1) return "yesterday";
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function highlight(text, spans) {
+  let out = "", at = 0;
+  for (const s of spans) {
+    out += esc(text.slice(at, s.start)) + `<mark class="${s.role}" title="${s.role}">${esc(text.slice(s.start, s.end))}</mark>`;
+    at = s.end;
+  }
+  return out + esc(text.slice(at));
+}
+
+function renderResult(r, ms) {
+  const el = document.createElement("div");
+  el.className = "result";
+  let body = `<div class="msg">${highlight(r.text, r.spans)}</div>`;
+  for (const e of r.expenses) {
+    const split = e.my_share !== e.amount ? ` <span class="note">your share of ${money(e.amount)}</span>` : "";
+    body += `<div class="rec"><span class="amt">${money(e.my_share)}</span>${split} <span>${esc(e.item)}</span>
+             <span class="tag">${e.category}</span><span class="note">${dayWord(e.date)}</span></div>`;
+    for (const f of e.flags) body += `<div class="flag">! ${esc(S.flag_notes[f] || f)}</div>`;
+  }
+  for (const f of r.failed) body += `<div class="flag">Couldn't read the amount "${esc(f.amount)}" for ${esc(f.item)}: not logged.</div>`;
+  if (r.status !== "logged") body += `<div class="note">${esc(r.note)}</div>`;
+  body += `<div class="meta"><span>${r.status === "logged" ? "logged" : "not logged"} · model ${ms} ms</span>
+           ${r.entry ? `<button data-undo="${r.entry}">Undo</button>` : ""}</div>`;
+  el.innerHTML = body;
+  const undo = el.querySelector("[data-undo]");
+  if (undo) undo.onclick = async () => { await removeEntry(r.entry); undo.replaceWith("removed"); };
+  $("results").prepend(el);
+}
+
+async function send() {
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("send").disabled = true;
+  $("send").innerHTML = '<span class="spin"></span>';
+  const t0 = performance.now();
+  try {
+    const res = await fetch("/api/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const r = await res.json();
+    renderResult(r, Math.round(performance.now() - t0));
+    $("text").value = "";
+    await load();
+  } catch (e) {
+    alert("Couldn't reach the server: " + e);
+  } finally {
+    $("send").disabled = false;
+    $("send").textContent = "Log";
+    $("text").focus();
+  }
+}
+
+async function removeEntry(id) {
+  await fetch(`/api/entries/${id}`, { method: "DELETE" });
+  await load();
+}
+
+async function setCategory(id, category) {
+  await fetch(`/api/expenses/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category }) });
+  await load();
+}
+
+async function load() {
+  S = await (await fetch("/api/state" + (month ? `?month=${month}` : ""))).json();
+  month = S.month;
+  $("monthName").textContent = S.month_name;
+  $("total").textContent = money(S.total);
+  $("count").textContent = S.count;
+  const isThisMonth = S.today.startsWith(S.month);
+  const daysSoFar = isThisMonth ? Number(S.today.slice(8)) : S.days;
+  $("perday").textContent = money(Math.round(Number(S.total) / daysSoFar));
+
+  const max = Math.max(1, ...S.by_category.map(([, a]) => Number(a)));
+  $("cats").innerHTML = S.by_category.length
+    ? S.by_category.map(([c, a]) => `<div class="cat"><span>${c}</span><div class="bar" style="width:${(100 * Number(a) / max).toFixed(1)}%"></div><span class="n">${money(a)}</span></div>`).join("")
+    : `<div class="empty-state">Nothing logged in ${S.month_name}.</div>`;
+
+  const dmax = Math.max(1, ...Object.values(S.by_day).map(Number));
+  let bars = "";
+  for (let d = 1; d <= S.days; d++) {
+    const iso = `${S.month}-${String(d).padStart(2, "0")}`, v = Number(S.by_day[iso] || 0);
+    const cls = (v ? "" : "empty") + (iso === S.today ? " today" : "");
+    bars += `<div class="${cls}" style="height:${v ? Math.max(4, 100 * v / dmax) : 2}%" title="${iso}: ${money(v)}"></div>`;
+  }
+  $("days").innerHTML = bars;
+  $("axis").innerHTML = `<span>1</span><span>${Math.ceil(S.days / 2)}</span><span>${S.days}</span>`;
+
+  const rows = [];
+  for (const en of S.entries)
+    for (const e of en.expenses)
+      if (e.date.startsWith(S.month)) rows.push({ ...e, entry: en.id, text: en.text });
+  rows.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  $("ledger").innerHTML = rows.length ? rows.map(e => `
+    <tr>
+      <td>${dayWord(e.date)}</td>
+      <td>${esc(e.item)}<span class="src" title="${esc(e.text)}">“${esc(e.text)}”</span></td>
+      <td><select data-exp="${e.id}">${S.categories.map(c => `<option${c === e.category ? " selected" : ""}>${c}</option>`).join("")}</select></td>
+      <td class="n">${money(e.my_share)}${e.my_share !== e.amount ? `<div class="hint">of ${money(e.amount)}</div>` : ""}</td>
+      <td><button data-del="${e.entry}" title="Delete this message's expenses">×</button></td>
+    </tr>`).join("") : `<tr><td colspan="5" class="empty-state">No expenses yet.</td></tr>`;
+  document.querySelectorAll("[data-exp]").forEach(s => s.onchange = () => setCategory(s.dataset.exp, s.value));
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => removeEntry(b.dataset.del));
+}
+
+function shiftMonth(k) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 1 + k, 1);
+  month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  load();
+}
+
+$("chips").innerHTML = EXAMPLES.map(e => `<button class="chip">${esc(e)}</button>`).join("");
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => { $("text").value = c.textContent; send(); });
+$("send").onclick = send;
+$("text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("prev").onclick = () => shiftMonth(-1);
+$("next").onclick = () => shiftMonth(1);
+// ?q=<message> pre-fills and sends it: handy for demo links
+const q = new URLSearchParams(location.search).get("q");
+load().then(() => { if (q) { $("text").value = q; history.replaceState(null, "", "/"); send(); } });
+</script>
+</body>
+</html>

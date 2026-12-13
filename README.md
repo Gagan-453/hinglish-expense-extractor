@@ -80,15 +80,15 @@ Every decision and its reason is logged in [PLAN.md](PLAN.md); terms are explain
 
 - **False alarms** are the main error: money talk that isn't my spending (someone else paying,
   plans, prices). 8 of the 16 remaining mistakes.
-- A second item after a split item can be dropped (`dinner 1.2k, 4 logo mein split. aur 80 ki chai`
-  → only the dinner).
+- A message that mixes my spend with someone else's money in one line is often logged whole or
+  skipped whole (1 of 8 right on the probe set).
 - The test set is small (n = 89, CIs ±8–10 points) and comes from one person's chats.
 
 ## Run it
 
 ```bash
 uv sync
-uv run pytest                      # 197 tests
+uv run pytest                      # 213 tests
 
 # make a synthetic set (data files are generated, not committed)
 uv run python -m hinglish_expense.datagen.generate --version v0 --seed 1
@@ -98,10 +98,17 @@ uv run python -m hinglish_expense.eval.run --extractor rules --data data/synthet
 
 # with a GGUF model served by llama.cpp on port 8088
 llama-server -m model-Q4_0.gguf --jinja --port 8088
-uv run python -m hinglish_expense.baselines.llm try --model "llama3.2-3b-v2+ft" --text "250 ka petrol, 80 chai"
+uv run python -m hinglish_expense.baselines.llm try --model "llama3.2-3b-v3a+ft" --text "250 ka petrol, 80 chai"
 ```
 
-Demo web page (the GIF above): start `llama-server` as above, then
+**Expense app** (log messages, see what the model copied, month totals by category and day, fix
+categories, export CSV): `scripts/web.sh`, then open http://127.0.0.1:8000. It runs on this machine
+only and shares its database with the chat bot ([docs/bot.md](docs/bot.md): terminal, Telegram,
+WhatsApp), so expenses sent from a phone show up in it.
+
+![expense app](docs/webapp.png)
+
+Single-message demo (the GIF above): start `llama-server` as above, then
 `cd space && uv run --project .. --with gradio python app.py` and open http://localhost:7860.
 `space/Dockerfile` packages the same thing for any Docker host. The model is on Hugging Face:
 [Gagan-453/Llama-3.2-3B-hinglish-expense-GGUF](https://huggingface.co/Gagan-453/Llama-3.2-3B-hinglish-expense-GGUF).
@@ -120,6 +127,8 @@ src/hinglish_expense/
   train/prepare.py          SFT files + leakage check
   eval/                     metrics, runs, leaderboard, paired comparison, error pages
   label.py                  review-based labelling tool with attention checks
+  bot/                      chat bot (terminal, Telegram, WhatsApp Cloud API) + SQLite store
+  web/                      local expense app (stdlib HTTP server + one HTML page)
 scripts/                    baselines, MLX training, latency benchmark
 docs/                       results, concepts, annotation guidelines
 ```
